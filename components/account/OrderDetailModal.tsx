@@ -18,6 +18,26 @@ export const ORDER_STATUS_STYLES: Record<string, string> = {
   done:         "bg-emerald-600 text-white",
 };
 
+/** The admin's change to the bill as its own line, with the notice explaining it. */
+export function BillAdjustmentRow({ adjustment }: { adjustment?: { amount: number; notice: string } }) {
+  if (!adjustment || !adjustment.amount) return null;
+  const reduce = adjustment.amount < 0;
+  return (
+    <div className="px-4 py-2.5 border-b border-ink-50">
+      <div className="flex items-center justify-between">
+        <span className={cn("text-xs font-medium", reduce ? "text-green-700" : "text-gold-700")}>
+          {reduce ? "Bill adjustment (reduction)" : "Bill adjustment"}
+        </span>
+        <span className={cn("text-sm font-medium", reduce ? "text-green-700" : "text-gold-700")}>
+          {reduce ? "−" : "+"}
+          {formatPrice(Math.abs(adjustment.amount))}
+        </span>
+      </div>
+      <p className="text-[11px] text-ink-500 italic mt-0.5">{adjustment.notice}</p>
+    </div>
+  );
+}
+
 export function orderStatusLabel(status: string) {
   return ORDER_STATUS_LABELS[status as keyof typeof ORDER_STATUS_LABELS] ?? status;
 }
@@ -171,6 +191,7 @@ export default function OrderDetailModal({
               </span>
               <span className="text-ink-900">{formatPrice(order.shippingFee)}</span>
             </div>
+            <BillAdjustmentRow adjustment={order.billAdjustment} />
             <div className="flex items-center justify-between px-4 py-3 bg-rose-50">
               <span className="text-xs font-semibold text-ink-700 uppercase tracking-wide">
                 {payment.complete ? "Total Paid" : "Total"}

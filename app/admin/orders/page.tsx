@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { cn, formatPrice } from "@/lib/utils";
 import CountUp from "@/components/admin/CountUp";
+import BillTotalEditor from "@/components/admin/BillTotalEditor";
 import { DELIVERY_PHASES, type DeliveryStatus } from "@/lib/deliveryStatus";
 import { ORDER_STATUSES, paymentMethodLabel, orderPayment, type OrderStatus } from "@/lib/orderStatus";
 import type { Order } from "@/types";
@@ -278,6 +279,11 @@ function OrderDrawer({
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Bill total — blank means "leave it as it is"
+  const billBase = order.subtotal + order.shippingFee;
+  const [bill, setBill] = useState({ newTotal: "", notice: "" });
+  const billChanged = bill.newTotal.trim() !== "" && Number(bill.newTotal) !== order.total;
+
   // Delivery journey — `null` means the parcel hasn't shipped yet
   const savedDeliveryStatus: DeliveryStatus | null = order.deliveryStatus ?? null;
   const savedEvents = order.deliveryEvents ?? [];
@@ -315,6 +321,10 @@ function OrderDrawer({
   };
 
   const save = async () => {
+    if (billChanged && !bill.notice.trim()) {
+      setError("Add a notice for the customer explaining the bill change.");
+      return;
+    }
     setSaving(true);
     setError(null);
     try {
@@ -328,6 +338,7 @@ function OrderDrawer({
           estimatedDeliveryDate: estimatedDeliveryDate || null,
           estimatedDeliveryMessage: estimatedDeliveryMessage.trim() || undefined,
           ...(deliveryChanged ? { deliveryStatus, deliveryNote: deliveryNote.trim() || undefined } : {}),
+          ...(billChanged ? { billTotal: Number(bill.newTotal), billNotice: bill.notice.trim() } : {}),
         }),
       });
       if (!res.ok) {
@@ -452,6 +463,18 @@ function OrderDrawer({
                   </span>
                   <span>{formatPrice(order.shippingFee)}</span>
                 </div>
+                {order.billAdjustment && order.billAdjustment.amount !== 0 && (
+                  <div>
+                    <div className={cn("flex justify-between font-medium", order.billAdjustment.amount < 0 ? "text-green-700" : "text-gold-700")}>
+                      <span>Bill adjustment</span>
+                      <span>
+                        {order.billAdjustment.amount < 0 ? "−" : "+"}
+                        {formatPrice(Math.abs(order.billAdjustment.amount))}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-ink-500 italic">&quot;{order.billAdjustment.notice}&quot;</p>
+                  </div>
+                )}
                 <div className="flex justify-between font-semibold text-ink-900 pt-1.5 border-t border-ink-200">
                   <span>{payment.complete ? "Total Paid" : "Total"}</span>
                   <span className="text-rose-600 font-display text-base">{formatPrice(order.total)}</span>
@@ -489,6 +512,15 @@ function OrderDrawer({
               )}
             </div>
           </section>
+
+          <BillTotalEditor
+            baseTotal={billBase}
+            adjustment={order.billAdjustment}
+            history={order.billAdjustmentHistory}
+            newTotal={bill.newTotal}
+            notice={bill.notice}
+            onChange={setBill}
+          />
 
           {/* Delivery charge — paid up front by bank transfer to confirm the order */}
           <section>

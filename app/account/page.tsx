@@ -14,7 +14,7 @@ import { cn, formatPrice, relativeDate, lineSavings } from "@/lib/utils";
 import { paymentVisibility, isPaymentComplete } from "@/lib/preOrderStatus";
 import { DELIVERY_PHASES } from "@/lib/deliveryStatus";
 import VerifyPhone from "@/components/auth/VerifyPhone";
-import OrderDetailModal, { ORDER_STATUS_STYLES, orderStatusLabel } from "@/components/account/OrderDetailModal";
+import OrderDetailModal, { BillAdjustmentRow, ORDER_STATUS_STYLES, orderStatusLabel } from "@/components/account/OrderDetailModal";
 import { orderPayment } from "@/lib/orderStatus";
 import type { Order, Subscription } from "@/types";
 
@@ -411,6 +411,7 @@ interface PreOrder {
   shippingFee?: number;
   deliveryStatus?: string;
   trackingToken?: string;
+  billAdjustment?: { amount: number; notice: string };
   createdAt: string;
 }
 
@@ -462,7 +463,7 @@ function PreOrdersTab({ email }: { email: string }) {
         {preOrders.map((p) => {
           const items = getItems(p);
           const subtotal = calcSubtotal(items);
-          const total = subtotal + getDeliveryCharge(p);
+          const total = subtotal + getDeliveryCharge(p) + (p.billAdjustment?.amount ?? 0);
           const priced = hasPrices(items);
 
           return (
@@ -538,7 +539,8 @@ function PreOrdersTab({ email }: { email: string }) {
         const items = getItems(selected);
         const subtotal = calcSubtotal(items);
         const deliveryCharge = getDeliveryCharge(selected);
-        const total = subtotal + deliveryCharge;
+        // Includes any change our team made to the bill (shown as its own line)
+        const total = subtotal + deliveryCharge + (selected.billAdjustment?.amount ?? 0);
         const priced = hasPrices(items);
         const visibility = paymentVisibility(selected.status);
         const paymentComplete = isPaymentComplete(selected.status);
@@ -721,6 +723,7 @@ function PreOrdersTab({ email }: { email: string }) {
                         <span className="text-xs text-ink-500">Delivery Charge</span>
                         <span className="text-sm text-ink-900">{formatPrice(deliveryCharge)}</span>
                       </div>
+                      <BillAdjustmentRow adjustment={selected.billAdjustment} />
                       <div className="flex items-center justify-between px-4 py-3 bg-rose-50">
                         <span className="text-xs font-semibold text-ink-700 uppercase tracking-wide">
                           {paymentComplete ? "Total Paid" : "Estimated Total"}

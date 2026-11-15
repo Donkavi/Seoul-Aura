@@ -70,7 +70,14 @@ export async function GET() {
                 in: {
                   $cond: [
                     { $gt: ["$$itemsTotal", 0] },
-                    { $add: ["$$itemsTotal", { $ifNull: ["$shippingFee", 0] }] },
+                    {
+                      $add: [
+                        "$$itemsTotal",
+                        { $ifNull: ["$shippingFee", 0] },
+                        // The admin's manual change to the bill, if any
+                        { $ifNull: ["$billAdjustment.amount", 0] },
+                      ],
+                    },
                     { $ifNull: ["$estimatedPrice", 0] },
                   ],
                 },

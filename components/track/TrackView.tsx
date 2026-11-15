@@ -39,6 +39,8 @@ export interface TrackData {
   items: TrackItem[];
   /** Flat delivery fee, added to the priced items' subtotal for the total below. */
   deliveryCharge?: number;
+  /** Admin's manual change to the bill, with the notice the customer sees. */
+  billAdjustment?: { amount: number; notice: string };
   destination?: { city: string; district: string };
   createdAt: string;
 }
@@ -430,7 +432,8 @@ export default function TrackView({ data }: { data: TrackData }) {
     ? sumSavings(availableItems.map((it) => ({ price: it.unitPrice!, comparePrice: it.comparePrice, quantity: it.quantity })))
     : 0;
   const deliveryCharge = data.deliveryCharge ?? 0;
-  const total = subtotal + deliveryCharge;
+  const adjustment = data.billAdjustment?.amount ?? 0;
+  const total = subtotal + deliveryCharge + adjustment;
 
   const stops = (vertical: boolean) =>
     DELIVERY_PHASES.map((p, i) => (
@@ -608,6 +611,18 @@ export default function TrackView({ data }: { data: TrackData }) {
                   <span>Delivery</span>
                   <span>{deliveryCharge === 0 ? "Free" : formatPrice(deliveryCharge)}</span>
                 </div>
+                {adjustment !== 0 && (
+                  <div>
+                    <div className={cn("flex justify-between font-medium", adjustment < 0 ? "text-green-700" : "text-gold-700")}>
+                      <span>{adjustment < 0 ? "Bill adjustment (reduction)" : "Bill adjustment"}</span>
+                      <span>
+                        {adjustment < 0 ? "-" : "+"}
+                        {formatPrice(Math.abs(adjustment))}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-ink-500 italic mt-0.5">{data.billAdjustment!.notice}</p>
+                  </div>
+                )}
               </div>
               <div className="flex justify-between items-baseline mt-2.5 pt-2.5 border-t border-ink-50">
                 <span className="text-sm font-semibold text-ink-900">Total</span>

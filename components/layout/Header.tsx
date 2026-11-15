@@ -63,8 +63,27 @@ export default function Header() {
     closeTimer.current = setTimeout(() => setActiveMenu(null), 150);
   };
 
+  // The dropdown hangs below the header, so it may only use what's left of the
+  // screen — on a short laptop a long brand list would otherwise run off the bottom.
+  const headerRef = useRef<HTMLElement>(null);
+  const [menuMaxHeight, setMenuMaxHeight] = useState<number | undefined>(undefined);
+  useEffect(() => {
+    if (!activeMenu) return;
+    const measure = () => {
+      const bottom = headerRef.current?.getBoundingClientRect().bottom ?? 0;
+      setMenuMaxHeight(Math.max(200, window.innerHeight - bottom - 16));
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    window.addEventListener("scroll", measure, { passive: true });
+    return () => {
+      window.removeEventListener("resize", measure);
+      window.removeEventListener("scroll", measure);
+    };
+  }, [activeMenu]);
+
   return (
-    <header className="sticky top-0 z-40 bg-white border-b border-ink-100">
+    <header ref={headerRef} className="sticky top-0 z-40 bg-white border-b border-ink-100">
       {announcement.enabled && (
         <div className="bg-gradient-to-r from-rose-500 via-rose-600 to-rose-500 text-white text-xs py-2 text-center font-body tracking-wider">
           <span className="inline-flex items-center gap-2">
@@ -188,7 +207,8 @@ export default function Header() {
 
       {activeMenu && (
         <div
-          className="hidden lg:block absolute left-0 right-0 top-full bg-white border-t border-ink-100 shadow-card animate-fade-in"
+          className="hidden lg:block absolute left-0 right-0 top-full bg-white border-t border-ink-100 shadow-card animate-fade-in overflow-y-auto overscroll-contain"
+          style={{ maxHeight: menuMaxHeight }}
           onMouseEnter={() => openMenu(activeMenu)}
           onMouseLeave={scheduleClose}
         >
@@ -223,9 +243,19 @@ export default function Header() {
                                   >
                                     {link.label}
                                   </Link>
-                                  <ul className="mt-2 mb-1 pl-3 border-l border-ink-100 space-y-2">
+                                  {/* Long lists (a brand per row) flow into side-by-side
+                                      columns so the panel stays short; short ones stay a single list. */}
+                                  <ul
+                                    className={cn(
+                                      "mt-2 mb-1 pl-3 border-l border-ink-100",
+                                      link.children.length > 6 ? "columns-[10rem] gap-x-8" : "space-y-2"
+                                    )}
+                                  >
                                     {link.children.map((child) => (
-                                      <li key={child.label}>
+                                      <li
+                                        key={child.label}
+                                        className={link.children!.length > 6 ? "break-inside-avoid pb-2" : undefined}
+                                      >
                                         <Link
                                           href={child.href}
                                           onClick={() => setActiveMenu(null)}

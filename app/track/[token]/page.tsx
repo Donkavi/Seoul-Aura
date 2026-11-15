@@ -49,7 +49,7 @@ async function getTracking(token: string): Promise<TrackData | null> {
     await connectDB();
     const doc = await PreOrder.findOne({ trackingToken: token })
       .select(
-        "requestNumber customerName items productBrand productName quantity deliveryStatus deliveryEvents shippingAddress shippingFee createdAt"
+        "requestNumber customerName items productBrand productName quantity deliveryStatus deliveryEvents shippingAddress shippingFee billAdjustment createdAt"
       )
       .lean<{
         requestNumber: string;
@@ -62,6 +62,7 @@ async function getTracking(token: string): Promise<TrackData | null> {
         deliveryEvents?: StoredEvent[];
         shippingAddress?: { district?: string; city?: string };
         shippingFee?: number;
+        billAdjustment?: { amount: number; notice: string };
         createdAt: string | Date;
       }>();
 
@@ -98,6 +99,7 @@ async function getTracking(token: string): Promise<TrackData | null> {
           availability: it.availability,
         })),
         deliveryCharge,
+        billAdjustment: doc.billAdjustment ? { amount: doc.billAdjustment.amount, notice: doc.billAdjustment.notice } : undefined,
         destination:
           doc.shippingAddress?.city && doc.shippingAddress?.district
             ? { city: doc.shippingAddress.city, district: doc.shippingAddress.district }
@@ -113,7 +115,7 @@ async function getTracking(token: string): Promise<TrackData | null> {
 /** Same tracking view for a regular (in-stock) order. */
 async function getOrderTracking(token: string): Promise<TrackData | null> {
   const doc = await Order.findOne({ trackingToken: token })
-    .select("orderNumber customerName items deliveryStatus deliveryEvents shippingAddress shippingFee createdAt")
+    .select("orderNumber customerName items deliveryStatus deliveryEvents shippingAddress shippingFee billAdjustment createdAt")
     .lean<{
       orderNumber: string;
       customerName: string;
@@ -122,6 +124,7 @@ async function getOrderTracking(token: string): Promise<TrackData | null> {
       deliveryEvents?: StoredEvent[];
       shippingAddress?: { district?: string; city?: string };
       shippingFee?: number;
+      billAdjustment?: { amount: number; notice: string };
       createdAt: string | Date;
     }>();
   if (!doc) return null;
@@ -151,6 +154,7 @@ async function getOrderTracking(token: string): Promise<TrackData | null> {
         };
       }),
       deliveryCharge: doc.shippingFee ?? 0,
+      billAdjustment: doc.billAdjustment ? { amount: doc.billAdjustment.amount, notice: doc.billAdjustment.notice } : undefined,
       destination:
         doc.shippingAddress?.city && doc.shippingAddress?.district
           ? { city: doc.shippingAddress.city, district: doc.shippingAddress.district }

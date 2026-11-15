@@ -1,5 +1,6 @@
 import mongoose, { Schema, Document, Model } from "mongoose";
 import { DELIVERY_STATUSES, type DeliveryStatus } from "@/lib/deliveryStatus";
+import type { BillAdjustment, BillAdjustmentChange } from "@/lib/billAdjustment";
 
 export type PreOrderStatus =
   | "pending"
@@ -75,6 +76,9 @@ export interface IPreOrder extends Document {
   /** Admin's expected arrival date, shown to the buyer with a note. */
   estimatedDeliveryDate?: Date;
   estimatedDeliveryMessage?: string;
+  /** Admin's manual change to the bill, added on top of items + delivery. */
+  billAdjustment?: BillAdjustment;
+  billAdjustmentHistory: BillAdjustmentChange[];
   createdAt: Date;
   updatedAt: Date;
 }
@@ -110,6 +114,25 @@ const PreOrderItemSchema = new Schema<IPreOrderItem>(
     originalUnitPrice: { type: Number },
     priceHistory: { type: [PreOrderPriceChangeSchema], default: [] },
     availability: { type: String, enum: ["available", "unavailable"], default: "available" },
+  },
+  { _id: false }
+);
+
+const BillAdjustmentSchema = new Schema(
+  {
+    amount: { type: Number, required: true },
+    notice: { type: String, required: true, trim: true },
+    updatedAt: { type: Date, default: Date.now },
+  },
+  { _id: false }
+);
+
+const BillAdjustmentChangeSchema = new Schema(
+  {
+    previousTotal: { type: Number, required: true },
+    newTotal: { type: Number, required: true },
+    notice: { type: String, required: true, trim: true },
+    changedAt: { type: Date, default: Date.now },
   },
   { _id: false }
 );
@@ -157,6 +180,8 @@ const PreOrderSchema = new Schema<IPreOrder>(
     trackingToken: { type: String, unique: true, sparse: true },
     estimatedDeliveryDate: { type: Date },
     estimatedDeliveryMessage: { type: String, trim: true },
+    billAdjustment: { type: BillAdjustmentSchema },
+    billAdjustmentHistory: { type: [BillAdjustmentChangeSchema], default: [] },
   },
   { timestamps: true }
 );

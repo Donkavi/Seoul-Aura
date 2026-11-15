@@ -10,7 +10,14 @@ import { revalidateCatalogue } from "@/lib/revalidate";
 import { isDeliveryStatus, generateTrackingToken, type DeliveryStatus } from "@/lib/deliveryStatus";
 import { isOrderStatus, holdsStock } from "@/lib/orderStatus";
 import {
+  adjustmentAmount,
+  resolveBillChange,
+  type BillAdjustment,
+  type BillAdjustmentChange,
+} from "@/lib/billAdjustment";
+import {
   sendOrderStatusUpdateToBuyer,
+  sendOrderBillUpdatedToBuyer,
   sendOrderDeliveryFeePaidToBuyer,
   sendPreOrderDeliveryEstimateToBuyer,
 } from "@/lib/email";
@@ -31,6 +38,10 @@ interface StoredOrder {
   trackingToken?: string;
   estimatedDeliveryDate?: Date | string;
   estimatedDeliveryMessage?: string;
+  subtotal: number;
+  shippingFee: number;
+  billAdjustment?: BillAdjustment;
+  billAdjustmentHistory?: BillAdjustmentChange[];
 }
 
 /** Admin, or the customer the order belongs to. */
@@ -57,7 +68,7 @@ export async function GET(_: NextRequest, { params }: { params: { id: string } }
 
 /**
  * Admin updates — the same controls as a pre-order: status, delivery-charge
- * payment, delivery leg, estimated arrival and internal notes.
+ * payment, delivery leg, estimated arrival, internal notes and the bill total.
  */
 export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
   if (!(await requireAdmin())) {
@@ -107,6 +118,26 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     // Older orders were placed before tracking tokens existed
     if (!previous.trackingToken && !allowed.trackingToken) allowed.trackingToken = generateTrackingToken();
 
+    // ── Bill total ──────────────────────────────────────────────────────────
+    // The admin types the new total; we store the difference from the
+    // calculated bill (items + delivery) with the notice the customer sees.
+    let billChange: { previousTotal: number; newTotal: number; notice: string } | null = null;
+    if (body.billTotal !== undefined && body.billTotal !== null && body.billTotal !== "") {
+      const base = previous.subtotal + previous.shippingFee;
+      const result = resolveBillChange(body.billTotal, body.billNotice, base, adjustmentAmount(previous.billAdjustment));
+      if ("error" in result) return NextResponse.json({ error: result.error }, { status: 400 });
+      if (!("unchanged" in result)) {
+        billChange = result;
+        allowed.total = result.newTotal;
+        if (result.amount === 0) unset.billAdjustment = "";
+        else allowed.billAdjustment = { amount: result.amount, notice: result.notice, updatedAt: new Date() };
+        allowed.billAdjustmentHistory = [
+          ...(previous.billAdjustmentHistory ?? []),
+          { previousTotal: result.previousTotal, newTotal: result.newTotal, notice: result.notice, changedAt: new Date() },
+        ];
+      }
+    }
+
     // Compared by calendar date only — the admin picks a date, not a time.
     const toDateKey = (v: unknown): string | null => {
       if (!v) return null;
@@ -149,26 +180,37 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
       ).catch(console.error);
     }
 
+    const orderEmail = {
+      orderNumber: updated.orderNumber,
+      customerName: updated.customerName,
+      customerEmail: updated.customerEmail,
+      phoneNumber: updated.phoneNumber,
+      status: updated.status,
+      items: updated.items.map((i) => ({ name: i.name, quantity: i.quantity, price: i.price, image: i.image })),
+      subtotal: updated.subtotal,
+      shippingFee: updated.shippingFee,
+      savings: updated.savings,
+      total: updated.total,
+      paymentMethod: updated.paymentMethod,
+      shippingAddress: updated.shippingAddress,
+      deliveryFeePaid: updated.deliveryFeePaid,
+      deliveryFeeReceiptUrl: updated.deliveryFeeReceipt?.url,
+      estimatedDeliveryDate: updated.estimatedDeliveryDate,
+      estimatedDeliveryMessage: updated.estimatedDeliveryMessage,
+      trackingToken: updated.trackingToken,
+      billAdjustment: updated.billAdjustment
+        ? { amount: updated.billAdjustment.amount, notice: updated.billAdjustment.notice }
+        : undefined,
+    };
+
+    // The bill change gets its own email with the notice up front
+    if (billChange) {
+      sendOrderBillUpdatedToBuyer({ ...orderEmail, previousTotal: billChange.previousTotal, notice: billChange.notice })
+        .catch(console.error);
+    }
+
     if (statusChanged) {
-      sendOrderStatusUpdateToBuyer({
-        orderNumber: updated.orderNumber,
-        customerName: updated.customerName,
-        customerEmail: updated.customerEmail,
-        phoneNumber: updated.phoneNumber,
-        status: updated.status,
-        items: updated.items.map((i) => ({ name: i.name, quantity: i.quantity, price: i.price, image: i.image })),
-        subtotal: updated.subtotal,
-        shippingFee: updated.shippingFee,
-        savings: updated.savings,
-        total: updated.total,
-        paymentMethod: updated.paymentMethod,
-        shippingAddress: updated.shippingAddress,
-        deliveryFeePaid: updated.deliveryFeePaid,
-        deliveryFeeReceiptUrl: updated.deliveryFeeReceipt?.url,
-        estimatedDeliveryDate: updated.estimatedDeliveryDate,
-        estimatedDeliveryMessage: updated.estimatedDeliveryMessage,
-        trackingToken: updated.trackingToken,
-      }).catch(console.error);
+      sendOrderStatusUpdateToBuyer(orderEmail).catch(console.error);
     }
 
     // A status email in the same save already shows the charge as paid

@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import { cn, relativeDate, formatPrice, lineSavings } from "@/lib/utils";
 import CountUp from "@/components/admin/CountUp";
+import BillTotalEditor from "@/components/admin/BillTotalEditor";
 import { DELIVERY_PHASES, type DeliveryStatus } from "@/lib/deliveryStatus";
 import type { PreOrder, PreOrderItem, PreOrderPriceChange, PreOrderStatus } from "@/types";
 
@@ -271,7 +272,8 @@ export default function AdminPreOrdersPage() {
                         const available = items.filter((it) => it.availability !== "unavailable");
                         const hasUnavailable = available.length < items.length;
 
-                        const rowDeliveryCharge = p.shippingFee ?? deliveryCharge;
+                        // Delivery plus any manual bill adjustment the admin has made
+                        const rowDeliveryCharge = (p.shippingFee ?? deliveryCharge) + (p.billAdjustment?.amount ?? 0);
 
                         // Updated total — available, priced items only
                         const availablePriced = available.length > 0 && available.every((it) => it.unitPrice != null);
@@ -434,6 +436,9 @@ function PreOrderDrawer({
 
   const [error, setError] = useState<string | null>(null);
 
+  // Bill total — blank means "leave it as it is"
+  const [bill, setBill] = useState({ newTotal: "", notice: "" });
+
   // Saved item state — the baseline every draft edit is compared against
   const savedItems: PreOrderItem[] = preOrder.items?.length
     ? preOrder.items
@@ -568,7 +573,20 @@ function PreOrderDrawer({
       .catch(() => {});
   }, []);
 
+  const billAdjust = preOrder.billAdjustment?.amount ?? 0;
+  const draftAvailable = items.filter((it) => it.availability !== "unavailable");
+  const billBase =
+    draftAvailable.length > 0 && draftAvailable.every((it) => it.unitPrice != null)
+      ? draftAvailable.reduce((s, it) => s + (it.unitPrice ?? 0) * it.quantity, 0) + (preOrder.shippingFee ?? deliveryCharge)
+      : null;
+  const billChanged =
+    billBase != null && bill.newTotal.trim() !== "" && Number(bill.newTotal) !== billBase + billAdjust;
+
   const save = async () => {
+    if (billChanged && !bill.notice.trim()) {
+      setError("Add a notice for the customer explaining the bill change.");
+      return;
+    }
     if (stagedItems.length > 0 && !newItemMessage.trim()) {
       setError("A message is required when adding new products — it's shown to the customer in the email.");
       return;
@@ -599,6 +617,7 @@ function PreOrderDrawer({
           ...(stagedItems.length > 0
             ? { newItems: stagedItems, newItemsMessage: newItemMessage.trim() }
             : {}),
+          ...(billChanged ? { billTotal: Number(bill.newTotal), billNotice: bill.notice.trim() } : {}),
         }),
       });
       if (!res.ok) {
@@ -907,7 +926,7 @@ function PreOrderDrawer({
                   ? available.reduce((s, it) => s + (it.unitPrice ?? 0) * it.quantity, 0)
                   : null;
                 const resolvedDeliveryCharge = preOrder.shippingFee ?? deliveryCharge;
-                const estTotal = subtotal != null ? subtotal + resolvedDeliveryCharge : null;
+                const estTotal = subtotal != null ? subtotal + resolvedDeliveryCharge + billAdjust : null;
                 const deposit = estTotal != null ? Math.round(estTotal * 0.25) : null;
 
                 // Same basket at the prices currently on record — shown struck
@@ -960,12 +979,21 @@ function PreOrderDrawer({
                       <span>Delivery Charge</span>
                       <span>{formatPrice(resolvedDeliveryCharge)}</span>
                     </div>
+                    {billAdjust !== 0 && (
+                      <div>
+                        <div className={cn("flex justify-between font-medium", billAdjust < 0 ? "text-green-700" : "text-gold-700")}>
+                          <span>Bill adjustment</span>
+                          <span>{billAdjust < 0 ? "−" : "+"}{formatPrice(Math.abs(billAdjust))}</span>
+                        </div>
+                        <p className="text-[11px] text-ink-500 italic">&quot;{preOrder.billAdjustment?.notice}&quot;</p>
+                      </div>
+                    )}
                     <div className="flex justify-between font-semibold text-ink-900 pt-1.5 border-t border-ink-200">
                       <span>Est. Total</span>
                       <span className="text-rose-600 font-display text-base">
                         {savedSubtotal != null && savedSubtotal !== subtotal && (
                           <span className="text-ink-400 line-through text-sm font-sans mr-2">
-                            {formatPrice(savedSubtotal + resolvedDeliveryCharge)}
+                            {formatPrice(savedSubtotal + resolvedDeliveryCharge + billAdjust)}
                           </span>
                         )}
                         {estTotal != null ? formatPrice(estTotal) : "—"}
@@ -1094,6 +1122,16 @@ function PreOrderDrawer({
               </div>
             )}
           </section>
+
+          <BillTotalEditor
+            baseTotal={billBase}
+            adjustment={preOrder.billAdjustment}
+            history={preOrder.billAdjustmentHistory}
+            newTotal={bill.newTotal}
+            notice={bill.notice}
+            onChange={setBill}
+            disabledReason="The bill can be changed once every available item is priced."
+          />
 
           {/* Deposit tracking */}
           <section>

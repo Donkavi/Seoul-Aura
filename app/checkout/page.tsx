@@ -579,7 +579,8 @@ function CheckoutContent() {
                         <span className="text-ink-700 leading-relaxed">
                           I understand my order is only confirmed once the delivery charge of{" "}
                           <strong>{formatPrice(shippingFee)}</strong> is paid by bank transfer, and that orders without a
-                          verified payment may be cancelled. The remaining{" "}
+                          verified payment may be cancelled. I understand this{" "}
+                          <strong>delivery charge is non-refundable</strong> once paid. The remaining{" "}
                           <strong>{formatPrice(total)}</strong> is paid by{" "}
                           {form.paymentMethod === "bank" ? "bank transfer" : "cash on delivery"}. I agree to the{" "}
                           <Link href="/terms" target="_blank" className="text-rose-600 hover:underline">

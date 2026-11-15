@@ -1,6 +1,7 @@
 /** Delivery legs live in `lib/deliveryStatus` so admin, email and tracking agree. */
 import type { DeliveryStatus } from "@/lib/deliveryStatus";
 import type { OrderStatus } from "@/lib/orderStatus";
+import type { BillAdjustment, BillAdjustmentChange } from "@/lib/billAdjustment";
 import type { FinanceKind, FinancePaymentStatus } from "@/lib/finance";
 export type { DeliveryStatus };
 
@@ -135,6 +136,9 @@ export interface Order {
   trackingToken?: string;
   estimatedDeliveryDate?: string;
   estimatedDeliveryMessage?: string;
+  /** Admin's manual change to the bill, with the notice the customer sees. */
+  billAdjustment?: BillAdjustment;
+  billAdjustmentHistory?: BillAdjustmentChange[];
   createdAt: string;
 }
 
@@ -296,6 +300,9 @@ export interface PreOrder {
   trackingToken?: string;
   estimatedDeliveryDate?: string;
   estimatedDeliveryMessage?: string;
+  /** Admin's manual change to the bill, with the notice the customer sees. */
+  billAdjustment?: BillAdjustment;
+  billAdjustmentHistory?: BillAdjustmentChange[];
   createdAt: string;
   updatedAt: string;
 }

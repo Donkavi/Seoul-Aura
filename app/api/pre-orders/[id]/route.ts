@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
+import { requireAdmin } from "@/lib/auth";
 import PreOrder from "@/models/PreOrder";
 import Settings from "@/models/Settings";
 import FinanceEntry from "@/models/FinanceEntry";
@@ -8,7 +9,14 @@ import {
   sendPreOrderRevisionToBuyer,
   sendPreOrderItemsAddedToBuyer,
   sendPreOrderDeliveryEstimateToBuyer,
+  sendPreOrderBillUpdatedToBuyer,
 } from "@/lib/email";
+import {
+  adjustmentAmount,
+  resolveBillChange,
+  type BillAdjustment,
+  type BillAdjustmentChange,
+} from "@/lib/billAdjustment";
 import {
   isDeliveryStatus,
   generateTrackingToken,
@@ -76,6 +84,8 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
 }
 
 export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
+  // Changes prices, the bill and status, and emails the customer — admins only
+  if (!(await requireAdmin())) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   try {
     await connectDB();
     const body = await req.json();
@@ -105,6 +115,9 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
           trackingToken?: string;
           estimatedDeliveryDate?: Date | string;
           estimatedDeliveryMessage?: string;
+          shippingFee?: number;
+          billAdjustment?: BillAdjustment;
+          billAdjustmentHistory?: BillAdjustmentChange[];
         }
       | null;
     if (!previous) return NextResponse.json({ error: "Not found" }, { status: 404 });
@@ -276,6 +289,38 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
       allowed.items = [...((allowed.items as StoredItem[] | undefined) ?? previous.items ?? []), ...newlyAdded];
     }
 
+    // ── Bill total ──────────────────────────────────────────────────────────
+    // The admin types the new total; we store the difference from the
+    // calculated bill (available priced items + delivery, as they'll be after
+    // this save) with the notice the customer sees.
+    let billChange: { previousTotal: number; newTotal: number; notice: string } | null = null;
+    if (body.billTotal !== undefined && body.billTotal !== null && body.billTotal !== "") {
+      const finalItems = ((allowed.items as StoredItem[] | undefined) ?? previous.items ?? []).filter(
+        (it) => it.availability !== "unavailable"
+      );
+      if (finalItems.length === 0 || finalItems.some((it) => it.unitPrice == null)) {
+        return NextResponse.json(
+          { error: "Price every available item before changing the bill total." },
+          { status: 400 }
+        );
+      }
+      const settingsDoc = previous.shippingFee == null ? await Settings.findOne().lean().catch(() => null) : null;
+      const delivery =
+        previous.shippingFee ?? (settingsDoc as { shippingFee?: number } | null)?.shippingFee ?? 350;
+      const base = finalItems.reduce((s, it) => s + (it.unitPrice ?? 0) * it.quantity, 0) + delivery;
+      const result = resolveBillChange(body.billTotal, body.billNotice, base, adjustmentAmount(previous.billAdjustment));
+      if ("error" in result) return NextResponse.json({ error: result.error }, { status: 400 });
+      if (!("unchanged" in result)) {
+        billChange = result;
+        if (result.amount === 0) unset.billAdjustment = "";
+        else allowed.billAdjustment = { amount: result.amount, notice: result.notice, updatedAt: new Date() };
+        allowed.billAdjustmentHistory = [
+          ...(previous.billAdjustmentHistory ?? []),
+          { previousTotal: result.previousTotal, newTotal: result.newTotal, notice: result.notice, changedAt: new Date() },
+        ];
+      }
+    }
+
     const depositChanged =
       body.depositPaid !== undefined && !!body.depositPaid !== !!previous.depositPaid;
 
@@ -314,7 +359,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
       ).catch(console.error);
     }
 
-    if (statusChanged || availabilityChanged || depositChanged || priceChanged || itemsAdded) {
+    if (statusChanged || availabilityChanged || depositChanged || priceChanged || itemsAdded || billChange) {
       const settingsDoc = await Settings.findOne().lean().catch(() => null);
       deliveryCharge = updated.shippingFee ?? (settingsDoc as { shippingFee?: number } | null)?.shippingFee ?? 350;
       currencySymbol = (settingsDoc as { currencySymbol?: string } | null)?.currencySymbol ?? "Rs.";
@@ -338,6 +383,30 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
       availability: it.availability,
     }));
 
+    const billAdjustment = updated.billAdjustment
+      ? { amount: updated.billAdjustment.amount, notice: updated.billAdjustment.notice }
+      : undefined;
+
+    // The bill change gets its own email with the notice up front
+    if (billChange) {
+      sendPreOrderBillUpdatedToBuyer({
+        requestNumber: updated.requestNumber,
+        customerName: updated.customerName,
+        customerEmail: updated.customerEmail,
+        status: updated.status,
+        items: mappedItems,
+        deliveryCharge,
+        currencySymbol,
+        balancePaymentMethod: updated.balancePaymentMethod,
+        depositPaid: updated.depositPaid,
+        billAdjustment,
+        previousTotal: billChange.previousTotal,
+        newTotal: billChange.newTotal,
+        notice: billChange.notice,
+        trackingToken: updated.trackingToken,
+      }).catch(console.error);
+    }
+
     // Email buyer when status changes — now with full items + totals
     if (statusChanged) {
       sendPreOrderStatusUpdateToBuyer({
@@ -355,6 +424,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
         balancePaymentMethod: updated.balancePaymentMethod,
         depositPaid: updated.depositPaid,
         trackingToken: updated.trackingToken,
+        billAdjustment,
       }).catch(console.error);
     }
 
@@ -379,6 +449,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
         status: updated.status,
         reasons,
         trackingToken: updated.trackingToken,
+        billAdjustment,
       }).catch(console.error);
     }
 
@@ -398,6 +469,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
         depositPaid: updated.depositPaid,
         status: updated.status,
         trackingToken: updated.trackingToken,
+        billAdjustment,
       }).catch(console.error);
     }
 
@@ -425,6 +497,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
 }
 
 export async function DELETE(req: NextRequest, { params }: { params: { id: string } }) {
+  if (!(await requireAdmin())) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   try {
     await connectDB();
     await PreOrder.findByIdAndDelete(params.id);

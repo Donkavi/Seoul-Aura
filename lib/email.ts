@@ -452,6 +452,50 @@ interface OrderStatusEmailData {
   estimatedDeliveryDate?: Date | string;
   estimatedDeliveryMessage?: string;
   trackingToken?: string;
+  billAdjustment?: { amount: number; notice: string };
+}
+
+/**
+ * The admin's bill adjustment as its own line, with the notice underneath,
+ * so the customer can see exactly what changed and why. Nothing when unset.
+ */
+function adjustmentRowsHtml(adj: { amount: number; notice: string } | undefined, money: (n: number) => string) {
+  if (!adj || !adj.amount) return "";
+  const reduce = adj.amount < 0;
+  const color = reduce ? "#16a34a" : "#b45309";
+  return `
+      <tr>
+        <td style="font-size:13px;color:${color};font-weight:600;padding:4px 0;">${reduce ? "Bill adjustment (reduction)" : "Bill adjustment"}</td>
+        <td style="font-size:13px;color:${color};font-weight:600;text-align:right;padding:4px 0;white-space:nowrap;">${reduce ? "-" : "+"}${money(Math.abs(adj.amount))}</td>
+      </tr>
+      <tr>
+        <td colspan="2" style="font-size:12px;color:#78716c;font-style:italic;padding:0 0 6px;line-height:1.6;">${adj.notice}</td>
+      </tr>`;
+}
+
+/** The notice box at the top of a "your bill was updated" email. */
+function billChangeNoticeHtml(previousTotal: number, newTotal: number, notice: string, money: (n: number) => string) {
+  const lower = newTotal < previousTotal;
+  return `
+    <div style="background:#faf9f8;border-left:3px solid #e11d48;border-radius:2px;padding:14px 16px;margin-bottom:24px;">
+      <p style="margin:0 0 4px;font-size:10px;letter-spacing:2px;text-transform:uppercase;color:#78716c;font-weight:600;">Note from our team</p>
+      <p style="margin:0;font-size:13px;color:#1c1917;line-height:1.7;">${notice}</p>
+    </div>
+    <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#fff7f7;border:1px solid #fde8e8;border-radius:4px;margin-bottom:24px;">
+      <tr>
+        <td style="padding:16px 20px;">
+          <p style="margin:0;font-size:10px;letter-spacing:2px;text-transform:uppercase;color:#78716c;font-weight:600;">Previous total</p>
+          <p style="margin:4px 0 0;font-size:16px;color:#a8a29e;text-decoration:line-through;">${money(previousTotal)}</p>
+        </td>
+        <td style="padding:16px 20px;text-align:right;">
+          <p style="margin:0;font-size:10px;letter-spacing:2px;text-transform:uppercase;color:#e11d48;font-weight:600;">New total</p>
+          <p style="margin:4px 0 0;font-size:20px;color:#1c1917;font-weight:700;">${money(newTotal)}</p>
+          <p style="margin:2px 0 0;font-size:12px;color:${lower ? "#16a34a" : "#b45309"};font-weight:600;">
+            ${lower ? "-" : "+"}${money(Math.abs(newTotal - previousTotal))}
+          </p>
+        </td>
+      </tr>
+    </table>`;
 }
 
 /**
@@ -474,6 +518,7 @@ function orderTotalsTable(data: OrderStatusEmailData) {
         ${row("You saved", `-${rupees(savings)}`, "color:#b45309;font-weight:600;")}` : ""}
       ${row(`Subtotal <span style="color:#a8a29e;">· ${paymentMethodLabel(data.paymentMethod)}</span>${complete ? paidTag : ""}`, rupees(data.subtotal))}
       ${row(`Delivery charge <span style="color:#a8a29e;">· Bank Transfer</span>${feePaid ? paidTag : ""}`, rupees(data.shippingFee))}
+      ${adjustmentRowsHtml(data.billAdjustment, rupees)}
       <tr>
         <td style="font-size:16px;font-weight:700;color:#1c1917;padding:10px 0 0;border-top:1px solid #f5f0ee;">${complete ? "Total Paid" : "Total"}</td>
         <td style="font-size:16px;font-weight:700;color:#1c1917;text-align:right;padding:10px 0 0;border-top:1px solid #f5f0ee;">${rupees(data.total)}</td>
@@ -490,25 +535,9 @@ function orderTotalsTable(data: OrderStatusEmailData) {
     </table>`;
 }
 
-export async function sendOrderStatusUpdateToBuyer(data: OrderStatusEmailData) {
-  const msg = STATUS_MESSAGES[data.status];
-  if (!msg) return; // don't email on "pending" — that's the initial confirmation
-
-  const html = layout(`
-    <div style="text-align:center;margin-bottom:28px;">
-      <div style="font-size:48px;margin-bottom:12px;">${msg.emoji}</div>
-      <h1 style="margin:0 0 8px;font-family:Georgia,serif;font-size:24px;font-weight:400;color:#1c1917;">${msg.headline}</h1>
-      <p style="margin:0;font-size:14px;color:#78716c;max-width:380px;margin:0 auto;line-height:1.7;">${msg.detail}</p>
-    </div>
-
-    <div style="background:#fff7f7;border:1px solid #fde8e8;border-radius:4px;padding:16px 20px;margin-bottom:24px;text-align:center;">
-      <p style="margin:0;font-size:11px;letter-spacing:3px;text-transform:uppercase;color:#e11d48;font-weight:600;">Order Number</p>
-      <p style="margin:4px 0 8px;font-size:18px;font-family:monospace;color:#1c1917;font-weight:700;">${data.orderNumber}</p>
-      ${badge(data.status)}
-    </div>
-
-    <p style="margin:0 0 16px;font-size:13px;color:#78716c;">Hi ${data.customerName}, here's your order as it stands now.</p>
-
+/** Items, money, delivery and links — the body every order update email shares. */
+function orderDetailsHtml(data: OrderStatusEmailData) {
+  return `
     <h3 style="margin:0 0 12px;font-size:13px;letter-spacing:2px;text-transform:uppercase;color:#78716c;">Items</h3>
     ${itemsTable(data.items)}
     ${orderTotalsTable(data)}
@@ -571,12 +600,62 @@ export async function sendOrderStatusUpdateToBuyer(data: OrderStatusEmailData) {
     <p style="margin-top:24px;font-size:12px;color:#a8a29e;text-align:center;">
       Questions? <a href="mailto:seoulaurateam@gmail.com" style="color:#e11d48;">seoulaurateam@gmail.com</a>
     </p>
+`;
+}
+
+export async function sendOrderStatusUpdateToBuyer(data: OrderStatusEmailData) {
+  const msg = STATUS_MESSAGES[data.status];
+  if (!msg) return; // don't email on "pending" — that's the initial confirmation
+
+  const html = layout(`
+    <div style="text-align:center;margin-bottom:28px;">
+      <div style="font-size:48px;margin-bottom:12px;">${msg.emoji}</div>
+      <h1 style="margin:0 0 8px;font-family:Georgia,serif;font-size:24px;font-weight:400;color:#1c1917;">${msg.headline}</h1>
+      <p style="margin:0;font-size:14px;color:#78716c;max-width:380px;margin:0 auto;line-height:1.7;">${msg.detail}</p>
+    </div>
+
+    <div style="background:#fff7f7;border:1px solid #fde8e8;border-radius:4px;padding:16px 20px;margin-bottom:24px;text-align:center;">
+      <p style="margin:0;font-size:11px;letter-spacing:3px;text-transform:uppercase;color:#e11d48;font-weight:600;">Order Number</p>
+      <p style="margin:4px 0 8px;font-size:18px;font-family:monospace;color:#1c1917;font-weight:700;">${data.orderNumber}</p>
+      ${badge(data.status)}
+    </div>
+
+    <p style="margin:0 0 16px;font-size:13px;color:#78716c;">Hi ${data.customerName}, here's your order as it stands now.</p>
+
+    ${orderDetailsHtml(data)}
   `);
 
   return resend.emails.send({
     from: FROM,
     to: data.customerEmail,
     subject: `${msg.emoji} Order ${data.orderNumber} — ${msg.headline}`,
+    html,
+  });
+}
+
+// ─── 3a. Bill total changed by admin → Buyer ─────────────────────────────────
+export async function sendOrderBillUpdatedToBuyer(
+  data: OrderStatusEmailData & { previousTotal: number; notice: string }
+) {
+  const html = layout(`
+    <div style="text-align:center;margin-bottom:28px;">
+      <div style="font-size:48px;margin-bottom:12px;">🧾</div>
+      <h1 style="margin:0 0 8px;font-family:Georgia,serif;font-size:24px;font-weight:400;color:#1c1917;">Your bill has been updated</h1>
+      <p style="margin:0 auto;font-size:14px;color:#78716c;max-width:380px;line-height:1.7;">
+        Hi ${data.customerName}, we've updated the total for order
+        <strong style="font-family:monospace;color:#1c1917;">${data.orderNumber}</strong>. Here's what changed.
+      </p>
+    </div>
+
+    ${billChangeNoticeHtml(data.previousTotal, data.total, data.notice, rupees)}
+
+    ${orderDetailsHtml(data)}
+  `);
+
+  return resend.emails.send({
+    from: FROM,
+    to: data.customerEmail,
+    subject: `🧾 Bill updated · ${data.orderNumber} — new total ${rupees(data.total)}`,
     html,
   });
 }
@@ -1068,6 +1147,7 @@ const PRE_ORDER_STATUS_MESSAGES: Record<string, { headline: string; detail: stri
 };
 
 interface PreOrderStatusEmailData {
+  billAdjustment?: { amount: number; notice: string };
   requestNumber: string;
   customerName: string;
   customerEmail: string;
@@ -1120,7 +1200,8 @@ export async function sendPreOrderStatusUpdateToBuyer(data: PreOrderStatusEmailD
         data.depositPaid,
         paymentComplete ? "Total Paid" : "Estimated Total",
         visibility === "full",
-        paymentComplete
+        paymentComplete,
+        data.billAdjustment
       )}
       <div style="height:8px;"></div>
     ` : ""}
@@ -1165,6 +1246,77 @@ export async function sendPreOrderStatusUpdateToBuyer(data: PreOrderStatusEmailD
     from: FROM,
     to: data.customerEmail,
     subject: `${msg.emoji} Pre-order Update · ${data.requestNumber} — Seoul Aura`,
+    html,
+  });
+}
+
+// ─── Pre-order bill total changed by admin → Buyer ───────────────────────────
+interface PreOrderBillEmailData {
+  requestNumber: string;
+  customerName: string;
+  customerEmail: string;
+  status: string;
+  items: PreOrderItemData[];
+  deliveryCharge: number;
+  currencySymbol?: string;
+  balancePaymentMethod?: "cod" | "bank";
+  depositPaid?: boolean;
+  billAdjustment?: { amount: number; notice: string };
+  previousTotal: number;
+  newTotal: number;
+  notice: string;
+  trackingToken?: string;
+}
+
+export async function sendPreOrderBillUpdatedToBuyer(data: PreOrderBillEmailData) {
+  const sym = data.currencySymbol ?? "Rs.";
+  const visibility = paymentVisibility(data.status);
+  const paymentComplete = isPaymentComplete(data.status);
+  const money = (n: number) => fmt(n, sym);
+
+  const html = layout(`
+    <div style="text-align:center;margin-bottom:28px;">
+      <div style="font-size:48px;margin-bottom:12px;">🧾</div>
+      <h1 style="margin:0 0 8px;font-family:Georgia,serif;font-size:24px;font-weight:400;color:#1c1917;">Your bill has been updated</h1>
+      <p style="margin:0 auto;font-size:14px;color:#78716c;max-width:380px;line-height:1.7;">
+        Hi ${data.customerName}, we've updated the total for your pre-order
+        <strong style="font-family:monospace;color:#1c1917;">${data.requestNumber}</strong>. Here's what changed.
+      </p>
+    </div>
+
+    ${billChangeNoticeHtml(data.previousTotal, data.newTotal, data.notice, money)}
+
+    ${preOrderAvailabilityTable(data.items, sym)}
+    ${preOrderTotalsTable(
+      data.items,
+      data.deliveryCharge,
+      sym,
+      data.balancePaymentMethod,
+      data.depositPaid,
+      paymentComplete ? "Total Paid" : "Updated Total",
+      visibility === "full",
+      paymentComplete,
+      data.billAdjustment
+    )}
+
+    <hr style="border:none;border-top:1px solid #f5f0ee;margin:24px 0;" />
+
+    <div style="text-align:center;">
+      <a href="${SITE}/account?tab=pre-orders" style="display:inline-block;background:#e11d48;color:#ffffff;text-decoration:none;font-size:13px;font-weight:600;padding:12px 28px;border-radius:3px;letter-spacing:0.5px;">
+        View My Pre-Order
+      </a>
+      ${trackOrderLink(data.trackingToken)}
+    </div>
+
+    <p style="margin-top:20px;font-size:12px;color:#a8a29e;text-align:center;">
+      Questions? <a href="mailto:seoulaurateam@gmail.com" style="color:#e11d48;">seoulaurateam@gmail.com</a>
+    </p>
+  `);
+
+  return resend.emails.send({
+    from: FROM,
+    to: data.customerEmail,
+    subject: `🧾 Bill updated · ${data.requestNumber} — new total ${money(data.newTotal)}`,
     html,
   });
 }
@@ -1236,13 +1388,16 @@ function preOrderTotalsTable(
   /** `false` at the availability stage — prices are known but no deposit is due yet. */
   showDeposit = true,
   /** `true` once the order is done: everything is settled, never ask for money. */
-  paymentComplete = false
+  paymentComplete = false,
+  /** Admin's manual change to the bill, shown as its own line with the notice. */
+  adjustment?: { amount: number; notice: string }
 ) {
   const available = items.filter((it) => it.availability !== "unavailable");
   const availablePriced = available.filter((it) => it.unitPrice != null);
   const subtotal = availablePriced.reduce((s, it) => s + (it.unitPrice! * it.quantity), 0);
   const allAvailablePriced = available.length > 0 && availablePriced.length === available.length;
-  const total = subtotal + delivery;
+  const adjust = adjustment?.amount ?? 0;
+  const total = subtotal + delivery + adjust;
   const deposit = Math.round(total * 0.25);
   const balance = total - deposit;
   const balanceLabel = balancePaymentMethod === "bank" ? "Bank Transfer"
@@ -1259,6 +1414,14 @@ function preOrderTotalsTable(
           <td style="padding:8px 16px;font-size:13px;color:#78716c;">Delivery Charge</td>
           <td style="padding:8px 16px;font-size:13px;color:#1c1917;text-align:right;white-space:nowrap;">${fmt(delivery, sym)}</td>
         </tr>
+        ${adjust ? `
+        <tr>
+          <td style="padding:8px 16px 2px;font-size:13px;color:${adjust < 0 ? "#16a34a" : "#b45309"};font-weight:600;">${adjust < 0 ? "Bill adjustment (reduction)" : "Bill adjustment"}</td>
+          <td style="padding:8px 16px 2px;font-size:13px;color:${adjust < 0 ? "#16a34a" : "#b45309"};font-weight:600;text-align:right;white-space:nowrap;">${adjust < 0 ? "-" : "+"}${fmt(Math.abs(adjust), sym)}</td>
+        </tr>
+        <tr>
+          <td colspan="2" style="padding:0 16px 8px;font-size:12px;color:#78716c;font-style:italic;line-height:1.6;">${adjustment!.notice}</td>
+        </tr>` : ""}
         <tr style="background:#fff7f7;border-top:2px solid #fde8e8;">
           <td style="padding:12px 16px;font-size:14px;font-weight:700;color:#1c1917;">${allAvailablePriced ? totalLabel : `${totalLabel} (partial)`}</td>
           <td style="padding:12px 16px;font-size:16px;font-weight:700;color:#e11d48;text-align:right;white-space:nowrap;">${fmt(total, sym)}</td>
@@ -1340,6 +1503,7 @@ function preOrderPriceChangeTable(changes: PreOrderPriceChangeData[], sym: strin
 
 // ─── 7. Pre-order revision (price / availability / deposit) → Buyer ──────────
 interface PreOrderRevisionEmailData {
+  billAdjustment?: { amount: number; notice: string };
   requestNumber: string;
   customerName: string;
   customerEmail: string;
@@ -1410,7 +1574,7 @@ export async function sendPreOrderRevisionToBuyer(data: PreOrderRevisionEmailDat
 
     ${preOrderAvailabilityTable(data.items, sym)}
 
-    ${preOrderTotalsTable(data.items, delivery, sym, data.balancePaymentMethod, data.depositPaid, "Updated Total", showDeposit, paidInFull)}
+    ${preOrderTotalsTable(data.items, delivery, sym, data.balancePaymentMethod, data.depositPaid, "Updated Total", showDeposit, paidInFull, data.billAdjustment)}
 
     <div style="margin-top:24px;text-align:center;">
       <a href="${SITE}/account?tab=pre-orders" style="display:inline-block;background:#e11d48;color:#ffffff;text-decoration:none;font-size:13px;font-weight:600;padding:12px 28px;border-radius:3px;letter-spacing:0.5px;">
@@ -1436,6 +1600,7 @@ export async function sendPreOrderRevisionToBuyer(data: PreOrderRevisionEmailDat
 
 // ─── 8. Pre-order — new product(s) added → Buyer ─────────────────────────────
 interface PreOrderItemsAddedEmailData {
+  billAdjustment?: { amount: number; notice: string };
   requestNumber: string;
   customerName: string;
   customerEmail: string;
@@ -1494,7 +1659,7 @@ export async function sendPreOrderItemsAddedToBuyer(data: PreOrderItemsAddedEmai
     <div style="height:16px;"></div>
 
     ${preOrderAvailabilityTable(data.items, sym)}
-    ${preOrderTotalsTable(data.items, delivery, sym, data.balancePaymentMethod, data.depositPaid, "Updated Total", showDeposit, paidInFull)}
+    ${preOrderTotalsTable(data.items, delivery, sym, data.balancePaymentMethod, data.depositPaid, "Updated Total", showDeposit, paidInFull, data.billAdjustment)}
 
     <div style="margin-top:24px;text-align:center;">
       <a href="${SITE}/account?tab=pre-orders" style="display:inline-block;background:#e11d48;color:#ffffff;text-decoration:none;font-size:13px;font-weight:600;padding:12px 28px;border-radius:3px;letter-spacing:0.5px;">

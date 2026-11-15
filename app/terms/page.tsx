@@ -86,8 +86,8 @@ export default function TermsPage() {
           <P>For in-stock orders, the <strong>delivery charge must be paid up front by bank transfer</strong> to
           confirm your order. The charge depends on your delivery city and is shown at checkout. Upload the
           bank slip at checkout or from <strong>My Orders</strong> in your account. Orders without a verified
-          delivery charge payment may be cancelled. The rest of the order can be paid by Cash on Delivery or
-          Bank Transfer.</P>
+          delivery charge payment may be cancelled. The <strong>delivery charge is non-refundable</strong> once
+          paid. The rest of the order can be paid by Cash on Delivery or Bank Transfer.</P>
         </Section>
 
         <Section n="3" title="Shipping & Delivery">
@@ -97,7 +97,7 @@ export default function TermsPage() {
 
         <Section n="4" title="Cancellations & Changes">
           <P>For in-stock orders, contact us within 24 hours of placing your order and we&apos;ll do our best
-          to help. For pre-orders, you may cancel any time before paying the deposit at no cost. Once the
+          to help, but the <strong>delivery charge is non-refundable</strong> once paid. For pre-orders, you may cancel any time before paying the deposit at no cost. Once the
           <strong> 25% deposit is paid it is non-refundable</strong>, as the sourcing and import process has
           already begun.</P>
         </Section>

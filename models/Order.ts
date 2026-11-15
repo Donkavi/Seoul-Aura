@@ -1,6 +1,7 @@
 import mongoose, { Schema, Document, Model } from "mongoose";
 import { DELIVERY_STATUSES, type DeliveryStatus } from "@/lib/deliveryStatus";
 import { ORDER_STATUSES, type OrderStatus } from "@/lib/orderStatus";
+import type { BillAdjustment, BillAdjustmentChange } from "@/lib/billAdjustment";
 
 export interface IOrderItem {
   productId: mongoose.Types.ObjectId;
@@ -60,6 +61,9 @@ export interface IOrder extends Document {
   trackingToken?: string;
   estimatedDeliveryDate?: Date;
   estimatedDeliveryMessage?: string;
+  /** Admin's manual change to the bill; `total` already includes it. */
+  billAdjustment?: BillAdjustment;
+  billAdjustmentHistory: BillAdjustmentChange[];
   createdAt: Date;
   updatedAt: Date;
 }
@@ -69,6 +73,25 @@ const OrderDeliveryEventSchema = new Schema<IOrderDeliveryEvent>(
     status: { type: String, enum: DELIVERY_STATUSES, required: true },
     note: { type: String, trim: true },
     at: { type: Date, default: Date.now },
+  },
+  { _id: false }
+);
+
+const BillAdjustmentSchema = new Schema(
+  {
+    amount: { type: Number, required: true },
+    notice: { type: String, required: true, trim: true },
+    updatedAt: { type: Date, default: Date.now },
+  },
+  { _id: false }
+);
+
+const BillAdjustmentChangeSchema = new Schema(
+  {
+    previousTotal: { type: Number, required: true },
+    newTotal: { type: Number, required: true },
+    notice: { type: String, required: true, trim: true },
+    changedAt: { type: Date, default: Date.now },
   },
   { _id: false }
 );
@@ -125,6 +148,8 @@ const OrderSchema = new Schema<IOrder>(
     trackingToken: { type: String, unique: true, sparse: true },
     estimatedDeliveryDate: { type: Date },
     estimatedDeliveryMessage: { type: String, trim: true },
+    billAdjustment: { type: BillAdjustmentSchema },
+    billAdjustmentHistory: { type: [BillAdjustmentChangeSchema], default: [] },
   },
   { timestamps: true }
 );
