@@ -2,7 +2,7 @@
 
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { BUSINESS_FUND } from "@/lib/finance";
+import { BUSINESS_FUND, SEOUL_AURA } from "@/lib/finance";
 
 export const TH = "text-left p-3 text-[10px] uppercase tracking-widest text-ink-500 font-semibold whitespace-nowrap";
 export const TD = "p-3 text-sm text-ink-700 align-top";
@@ -69,6 +69,13 @@ export function StatusPill({
 
 export function PaidBy({ name }: { name?: string }) {
   if (!name) return <span className="text-ink-300">—</span>;
+  if (name === SEOUL_AURA) {
+    return (
+      <span className="text-[11px] bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-full whitespace-nowrap" title="Paid out of sales takings">
+        {name}
+      </span>
+    );
+  }
   return name === BUSINESS_FUND ? (
     <span className="text-[11px] bg-ink-100 text-ink-700 px-2 py-0.5 rounded-full whitespace-nowrap">{name}</span>
   ) : (

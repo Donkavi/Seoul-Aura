@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/auth";
 import { connectDB } from "@/lib/mongodb";
 import FinanceEntry from "@/models/FinanceEntry";
-import { BUSINESS_FUND, dateRangeFilter, isFinanceKind, normalizeEntry } from "@/lib/finance";
+import { dateRangeFilter, isFinanceKind, isPooledPayer, normalizeEntry } from "@/lib/finance";
 
 export const dynamic = "force-dynamic";
 
@@ -43,7 +43,7 @@ export async function POST(req: NextRequest) {
     // Stock a partner paid for personally is their investment — the sheet kept
     // it in Owner Investments — so the purchase form can record both at once.
     const e = result.entry;
-    if (body.alsoInvestment === true && e.kind === "purchase" && e.paidBy && e.paidBy !== BUSINESS_FUND && e.amount > 0) {
+    if (body.alsoInvestment === true && e.kind === "purchase" && e.paidBy && !isPooledPayer(e.paidBy) && e.amount > 0) {
       await FinanceEntry.create({
         kind: "investment",
         date: e.date,

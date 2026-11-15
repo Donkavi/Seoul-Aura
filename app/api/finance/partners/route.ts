@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/auth";
 import { connectDB } from "@/lib/mongodb";
 import Partner from "@/models/Partner";
-import { BUSINESS_FUND } from "@/lib/finance";
+import { isPooledPayer } from "@/lib/finance";
 
 export const dynamic = "force-dynamic";
 
@@ -24,8 +24,8 @@ export async function POST(req: NextRequest) {
     const { name, sharePercent, active, notes } = await req.json();
     const trimmed = typeof name === "string" ? name.trim() : "";
     if (!trimmed) return NextResponse.json({ error: "Name required" }, { status: 400 });
-    if (trimmed.toLowerCase() === BUSINESS_FUND.toLowerCase()) {
-      return NextResponse.json({ error: `"${BUSINESS_FUND}" is reserved for pooled spending` }, { status: 400 });
+    if (isPooledPayer(trimmed)) {
+      return NextResponse.json({ error: `"${trimmed}" is reserved — it's a "Paid by" option, not a partner` }, { status: 400 });
     }
     const partner = await Partner.create({ name: trimmed, sharePercent, active, notes });
     return NextResponse.json(partner, { status: 201 });

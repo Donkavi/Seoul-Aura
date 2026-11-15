@@ -1,4 +1,4 @@
-import { BUSINESS_FUND, roundMoney, type FinanceKind } from "@/lib/finance";
+import { BUSINESS_FUND, SEOUL_AURA, isPooledPayer, roundMoney, type FinanceKind } from "@/lib/finance";
 import type { FinancePartnerRow, FinanceSummary } from "@/types";
 
 /** Ledger amounts summed per kind × payer × payment status × category × month. */
@@ -19,6 +19,10 @@ export interface SummaryBucket {
  * so a purchase's "paid by" doesn't add to the contribution a second time.
  * Business assets are capital, so they count as contributions but are not
  * deducted from profit — the same treatment as the sheet.
+ *
+ * Spending paid by "Seoul Aura" came out of sales takings. It is still a
+ * purchase/expense/asset like any other, but it's no one's contribution, and
+ * it's set against the sales money received to show what's left in hand.
  */
 export function buildSummary(
   buckets: SummaryBucket[],
@@ -38,6 +42,7 @@ export function buildSummary(
     netProfit: 0,
   };
   const businessFund = { purchases: 0, expenses: 0, assets: 0, total: 0 };
+  const seoulAura = { purchases: 0, expenses: 0, assets: 0, total: 0 };
   const monthly = new Map<string, { sales: number; netPurchases: number; expenses: number }>();
   const categories = new Map<string, number>();
 
@@ -70,8 +75,9 @@ export function buildSummary(
   };
 
   for (const { _id: b, amount } of buckets) {
-    const fund = b.paidBy === BUSINESS_FUND;
-    const payer = b.paidBy && !fund ? rowFor(b.paidBy) : null;
+    // Which pot paid: the partners' pooled capital, the shop's sales takings, or a partner
+    const pot = b.paidBy === BUSINESS_FUND ? businessFund : b.paidBy === SEOUL_AURA ? seoulAura : null;
+    const payer = b.paidBy && !isPooledPayer(b.paidBy) ? rowFor(b.paidBy) : null;
 
     switch (b.kind) {
       case "sale":
@@ -86,7 +92,7 @@ export function buildSummary(
         if (b.kind === "purchase") totals.grossPurchases += amount;
         else totals.purchaseDiscounts += amount;
         monthOf(b.month).netPurchases += signed;
-        if (fund) businessFund.purchases += signed;
+        if (pot) pot.purchases += signed;
         break;
       }
       case "expense": {
@@ -94,13 +100,13 @@ export function buildSummary(
         monthOf(b.month).expenses += amount;
         const category = b.category || "Uncategorised";
         categories.set(category, (categories.get(category) ?? 0) + amount);
-        if (fund) businessFund.expenses += amount;
+        if (pot) pot.expenses += amount;
         if (payer) payer.expenses += amount;
         break;
       }
       case "asset":
         totals.assets += amount;
-        if (fund) businessFund.assets += amount;
+        if (pot) pot.assets += amount;
         if (payer) payer.assets += amount;
         break;
       case "investment":
@@ -124,11 +130,11 @@ export function buildSummary(
       total: roundMoney(r.capital + r.expenses + r.assets),
       profitShare: roundMoney((totals.netProfit * r.sharePercent) / 100),
     })),
-    businessFund: {
-      purchases: roundMoney(businessFund.purchases),
-      expenses: roundMoney(businessFund.expenses),
-      assets: roundMoney(businessFund.assets),
-      total: roundMoney(businessFund.purchases + businessFund.expenses + businessFund.assets),
+    businessFund: potTotals(businessFund),
+    seoulAura: {
+      ...potTotals(seoulAura),
+      // Sales money received, less what's been spent out of it
+      remaining: roundMoney(totals.salesReceived - (seoulAura.purchases + seoulAura.expenses + seoulAura.assets)),
     },
     monthly: Array.from(monthly.entries())
       .sort(([a], [b]) => b.localeCompare(a))
@@ -143,5 +149,14 @@ export function buildSummary(
       .map(([category, amount]) => ({ category, amount: roundMoney(amount) }))
       .sort((a, b) => b.amount - a.amount),
     unrecordedPreOrders,
+  };
+}
+
+function potTotals(p: { purchases: number; expenses: number; assets: number }) {
+  return {
+    purchases: roundMoney(p.purchases),
+    expenses: roundMoney(p.expenses),
+    assets: roundMoney(p.assets),
+    total: roundMoney(p.purchases + p.expenses + p.assets),
   };
 }

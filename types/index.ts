@@ -433,6 +433,8 @@ export interface FinanceSummary {
   partners: FinancePartnerRow[];
   /** Spending paid from the pooled Business Fund rather than by one partner. */
   businessFund: { purchases: number; expenses: number; assets: number; total: number };
+  /** Spending paid out of sales takings ("Seoul Aura"); `remaining` = sales received − that spending. */
+  seoulAura: { purchases: number; expenses: number; assets: number; total: number; remaining: number };
   monthly: Array<{ month: string; sales: number; netPurchases: number; expenses: number; netProfit: number }>;
   expenseCategories: Array<{ category: string; amount: number }>;
   unrecordedPreOrders: number;

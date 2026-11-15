@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { AlertCircle, ArrowRight } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { BUSINESS_FUND, formatMoney, formatMonth, roundMoney } from "@/lib/finance";
+import { BUSINESS_FUND, SEOUL_AURA, formatMoney, formatMonth, roundMoney } from "@/lib/finance";
 import type { FinanceSummary } from "@/types";
 import { PaidBy, StatTile, TD, TH } from "./ui";
 
@@ -142,6 +142,41 @@ export default function Overview({ period, onNavigate }: Props) {
                 <dd className="tabular-nums">{formatMoney(summary.businessFund.total)}</dd>
               </div>
             </dl>
+          </div>
+          <div className="bg-white border border-ink-100 rounded-sm p-6">
+            <h2 className="font-display text-xl text-ink-900 mb-1">Paid from {SEOUL_AURA}</h2>
+            <p className="text-xs text-ink-400 mb-3">
+              Spending paid out of sales takings — profit put back into the shop, not anyone&apos;s contribution.
+            </p>
+            <dl className="text-sm">
+              <Line label="Purchases (net)" value={summary.seoulAura.purchases} plain />
+              <Line label="Expenses" value={summary.seoulAura.expenses} plain />
+              <Line label="Assets" value={summary.seoulAura.assets} plain />
+              <div className="flex justify-between pt-2 mt-1 border-t border-ink-100 font-semibold text-ink-900">
+                <dt>Total spent</dt>
+                <dd className="tabular-nums">{formatMoney(summary.seoulAura.total)}</dd>
+              </div>
+            </dl>
+            <dl className="text-sm mt-4 pt-3 border-t border-ink-100">
+              <Line label="Sales received" value={t.salesReceived} plain />
+              <Line label="Spent from sales" value={-summary.seoulAura.total} />
+              <div className="flex items-baseline justify-between pt-2 mt-1 border-t border-ink-100">
+                <dt className="font-semibold text-ink-900">Sales money left</dt>
+                <dd
+                  className={cn(
+                    "font-display text-lg tabular-nums",
+                    summary.seoulAura.remaining >= 0 ? "text-emerald-700" : "text-rose-700"
+                  )}
+                >
+                  {formatMoney(summary.seoulAura.remaining)}
+                </dd>
+              </div>
+            </dl>
+            {summary.seoulAura.remaining < 0 && (
+              <p className="text-xs text-rose-700 mt-2">
+                More has been spent from {SEOUL_AURA} than the sales received in this period.
+              </p>
+            )}
           </div>
         </section>
       </div>

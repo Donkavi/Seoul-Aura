@@ -29,6 +29,20 @@ export type FinancePaymentStatus = (typeof PAYMENT_STATUSES)[number];
  */
 export const BUSINESS_FUND = "Business Fund";
 
+/**
+ * "Who paid" when the money came out of what the shop has earned — sales
+ * takings — rather than the partners' capital. Like the Business Fund it is
+ * nobody's personal contribution; it's profit being spent back into the shop.
+ */
+export const SEOUL_AURA = "Seoul Aura";
+
+/** Payers that aren't a partner, so never count as anyone's contribution. */
+export const POOLED_PAYERS = [BUSINESS_FUND, SEOUL_AURA] as const;
+
+export function isPooledPayer(name?: string | null): boolean {
+  return !!name && (POOLED_PAYERS as readonly string[]).some((p) => p.toLowerCase() === name.toLowerCase());
+}
+
 /** Pre-order statuses that mean the buyer has agreed to pay, i.e. a sale. */
 export const PRE_ORDER_SALE_STATUSES = ["confirmed", "fulfilled", "done"];
 
@@ -169,8 +183,8 @@ export function normalizeEntry(
   if (kind !== "sale" && !paidBy) {
     return { error: kind === "investment" ? "Choose the partner who invested" : "Choose who paid" };
   }
-  if (kind === "investment" && paidBy === BUSINESS_FUND) {
-    return { error: "An investment has to come from a partner, not the Business Fund" };
+  if (kind === "investment" && isPooledPayer(paidBy)) {
+    return { error: `An investment has to come from a partner, not ${paidBy}` };
   }
 
   const priced = isPricedKind(kind);

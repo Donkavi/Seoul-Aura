@@ -3,7 +3,7 @@ import { requireAdmin } from "@/lib/auth";
 import { connectDB } from "@/lib/mongodb";
 import Partner from "@/models/Partner";
 import FinanceEntry from "@/models/FinanceEntry";
-import { BUSINESS_FUND } from "@/lib/finance";
+import { isPooledPayer } from "@/lib/finance";
 
 export async function PUT(req: NextRequest, { params }: { params: { id: string } }) {
   if (!(await requireAdmin())) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
@@ -15,8 +15,8 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
     const { name, sharePercent, active, notes } = await req.json();
     const previousName = partner.name;
     const nextName = typeof name === "string" && name.trim() ? name.trim() : previousName;
-    if (nextName.toLowerCase() === BUSINESS_FUND.toLowerCase()) {
-      return NextResponse.json({ error: `"${BUSINESS_FUND}" is reserved for pooled spending` }, { status: 400 });
+    if (isPooledPayer(nextName)) {
+      return NextResponse.json({ error: `"${nextName}" is reserved — it's a "Paid by" option, not a partner` }, { status: 400 });
     }
 
     partner.name = nextName;

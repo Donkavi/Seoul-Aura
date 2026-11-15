@@ -5,6 +5,8 @@ import { Check, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   BUSINESS_FUND,
+  SEOUL_AURA,
+  isPooledPayer,
   CATEGORY_SUGGESTIONS,
   KIND_LABELS,
   formatMoney,
@@ -113,13 +115,13 @@ export default function EntryModal({ kind, entry, prefill, partners, brands, cat
   // Inactive partners stay selectable only on entries that already name them.
   const payerOptions = [
     ...partners.filter((p) => p.active || p.name === form.paidBy).map((p) => p.name),
-    ...(kind === "investment" ? [] : [BUSINESS_FUND]),
+    ...(kind === "investment" ? [] : [BUSINESS_FUND, SEOUL_AURA]),
   ];
   if (form.paidBy && !payerOptions.includes(form.paidBy)) payerOptions.push(form.paidBy);
 
   // Stock a partner pays for out of pocket is their investment (the sheet
   // recorded it in Owner Investments); offered on new purchases only.
-  const offerInvestment = kind === "purchase" && !editing && !!form.paidBy && form.paidBy !== BUSINESS_FUND;
+  const offerInvestment = kind === "purchase" && !editing && !!form.paidBy && !isPooledPayer(form.paidBy);
 
   const categoryOptions = Array.from(new Set([...(CATEGORY_SUGGESTIONS[kind] ?? []), ...categories]));
 

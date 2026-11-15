@@ -5,6 +5,7 @@ import { Copy, Download, Inbox, Pencil, Plus, Search, Trash2 } from "lucide-reac
 import { cn } from "@/lib/utils";
 import {
   BUSINESS_FUND,
+  SEOUL_AURA,
   formatLedgerDate,
   formatMoney,
   formatMonth,
@@ -176,11 +177,13 @@ export default function Ledger({ tab, period, partners, brands, krwRate }: Props
       ];
     }
     const fund = sum(filtered.filter((e) => e.paidBy === BUSINESS_FUND));
+    const fromSales = sum(filtered.filter((e) => e.paidBy === SEOUL_AURA));
     const total = sum(filtered);
     return [
       { label: tab === "assets" ? "Total assets" : "Total expenses", value: formatMoney(total), sub: `${filtered.length} entries` },
-      { label: "Paid by partners", value: formatMoney(roundMoney(total - fund)), sub: "Counts as their contribution" },
-      { label: "From Business Fund", value: formatMoney(fund) },
+      { label: "Paid by partners", value: formatMoney(roundMoney(total - fund - fromSales)), sub: "Counts as their contribution" },
+      { label: "From Business Fund", value: formatMoney(fund), sub: "Partners' pooled capital" },
+      { label: "From Seoul Aura", value: formatMoney(fromSales), sub: "Paid out of sales takings" },
     ];
   })();
 
@@ -333,7 +336,7 @@ export default function Ledger({ tab, period, partners, brands, krwRate }: Props
     }
   };
 
-  const payerChoices = [...partners.map((p) => p.name), ...(tab === "investments" ? [] : [BUSINESS_FUND])];
+  const payerChoices = [...partners.map((p) => p.name), ...(tab === "investments" ? [] : [BUSINESS_FUND, SEOUL_AURA])];
 
   return (
     <div className="space-y-5">

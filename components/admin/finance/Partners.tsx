@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Check, Pencil, Plus, Trash2, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { BUSINESS_FUND } from "@/lib/finance";
+import { BUSINESS_FUND, SEOUL_AURA } from "@/lib/finance";
 import type { Partner } from "@/types";
 import { LABEL, Modal, TD, TH } from "./ui";
 
@@ -137,7 +137,8 @@ export default function Partners({ partners, onChanged }: { partners: Partner[];
 
       <p className="text-xs text-ink-500 max-w-2xl">
         When money comes out of the partners&apos; pooled capital rather than one person&apos;s pocket, choose{" "}
-        <strong>{BUSINESS_FUND}</strong> as &ldquo;Paid by&rdquo; — the spreadsheet called this &ldquo;W,K,C&rdquo;. Expenses and assets a
+        <strong>{BUSINESS_FUND}</strong> as &ldquo;Paid by&rdquo; — the spreadsheet called this &ldquo;W,K,C&rdquo;. When it&apos;s paid out of
+        money the shop has earned from sales, choose <strong>{SEOUL_AURA}</strong>. Neither counts as anyone&apos;s contribution. Expenses and assets a
         partner pays for personally count towards their contribution automatically. When a partner pays for stock, the purchase
         form adds it to their investments for you.
       </p>
