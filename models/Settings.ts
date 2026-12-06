@@ -1,4 +1,5 @@
 import mongoose, { Schema, Document } from "mongoose";
+import type { SeasonalThemeSettings } from "@/lib/seasonalThemes";
 
 export interface IProductBadge {
   icon: string;
@@ -129,6 +130,7 @@ export interface ISettings extends Document {
   aboutPage: IAboutPage;
   contactPage: IContactPage;
   faqPage: IFaqPage;
+  seasonalTheme: SeasonalThemeSettings;
 }
 
 const HeroSlideSchema = new Schema<IHeroSlide>(
@@ -301,6 +303,23 @@ const DEFAULT_ACCORDIONS: IProductAccordion[] = [
   },
 ];
 
+const SeasonalThemeSchema = new Schema<SeasonalThemeSettings>(
+  {
+    enabled: { type: Boolean, default: false },
+    preset: { type: String, default: "christmas" },
+    particles: { type: Boolean, default: true },
+    density: { type: String, enum: ["light", "medium", "heavy"], default: "medium" },
+    lights: { type: Boolean, default: true },
+    announcement: { type: Boolean, default: true },
+    message: { type: String, default: "" },
+    flyover: { type: Boolean, default: true },
+    flyoverInterval: { type: Number, default: 60, min: 10 },
+    startDate: { type: String, default: "" },
+    endDate: { type: String, default: "" },
+  },
+  { _id: false }
+);
+
 const SettingsSchema = new Schema<ISettings>(
   {
     storeName: { type: String, default: "Seoul Aura" },
@@ -355,6 +374,7 @@ const SettingsSchema = new Schema<ISettings>(
     faqPage: { type: FaqPageSchema, default: () => ({}) },
     productBadges: { type: [ProductBadgeSchema], default: () => DEFAULT_BADGES },
     productAccordions: { type: [ProductAccordionSchema], default: () => DEFAULT_ACCORDIONS },
+    seasonalTheme: { type: SeasonalThemeSchema, default: () => ({}) },
   },
   { timestamps: true }
 );

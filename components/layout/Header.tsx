@@ -9,11 +9,14 @@ import { useCart } from "@/context/CartContext";
 import { useWishlist } from "@/context/WishlistContext";
 import { cn } from "@/lib/utils";
 import type { NavMenuItem } from "@/types";
+import { useSeasonalTheme } from "@/components/seasonal/SeasonalThemeProvider";
+import HolidayLights from "@/components/seasonal/HolidayLights";
 
 export default function Header() {
   const router = useRouter();
   const { itemCount, preOrderCount, openDrawer } = useCart();
   const { count: wishlistCount } = useWishlist();
+  const season = useSeasonalTheme();
   const [searchQuery, setSearchQuery] = useState("");
 
   const submitSearch = (e: React.FormEvent) => {
@@ -53,6 +56,15 @@ export default function Header() {
       .catch(() => { });
   }, []);
 
+  // While a seasonal theme is on, the bar takes its colours and either the
+  // admin's seasonal message or the greeting in front of the usual text.
+  const festiveBar = season.active && season.theme.announcement;
+  const festiveText =
+    season.theme.message.trim() ||
+    (announcement.enabled && announcement.text
+      ? `${season.preset.greeting} · ${announcement.text}`
+      : season.preset.greeting);
+
   const openMenu = (label: string) => {
     if (closeTimer.current) clearTimeout(closeTimer.current);
     setActiveMenu(label);
@@ -84,7 +96,18 @@ export default function Header() {
 
   return (
     <header ref={headerRef} className="sticky top-0 z-40 bg-white border-b border-ink-100">
-      {announcement.enabled && (
+      {festiveBar ? (
+        <div
+          className="text-white text-xs py-2 px-4 text-center font-body tracking-wider"
+          style={{ background: season.preset.announcementBackground }}
+        >
+          <span className="inline-flex items-center gap-2">
+            <span aria-hidden="true">{season.preset.announcementIcon}</span>
+            {festiveText}
+            <span aria-hidden="true">{season.preset.announcementIcon}</span>
+          </span>
+        </div>
+      ) : announcement.enabled && (
         <div className="bg-gradient-to-r from-rose-500 via-rose-600 to-rose-500 text-white text-xs py-2 text-center font-body tracking-wider">
           <span className="inline-flex items-center gap-2">
             <Sparkles size={12} />
@@ -204,6 +227,8 @@ export default function Header() {
           </form>
         )}
       </div>
+
+      {season.active && season.theme.lights && <HolidayLights colors={season.preset.lightColors} />}
 
       {activeMenu && (
         <div

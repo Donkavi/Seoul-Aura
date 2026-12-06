@@ -291,3 +291,90 @@ h1, h2, h3, h4, h5, h6 {
     animation: none;
   }
 }
+
+/* ── Seasonal theme (see lib/seasonalThemes.ts) ── */
+@keyframes seasonal-twinkle {
+  0%, 100% { opacity: 1; filter: brightness(1.15); }
+  50% { opacity: 0.4; filter: brightness(0.75); }
+}
+.seasonal-bulb {
+  animation: seasonal-twinkle 2.4s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .seasonal-bulb { animation: none; }
+}
+
+/* Flyover: crosses left → right, rising to a gentle arc mid-screen and bobbing. */
+@keyframes seasonal-fly {
+  from { transform: translate3d(-110%, 0, 0); }
+  to { transform: translate3d(calc(100vw + 10%), 0, 0); }
+}
+@keyframes seasonal-arc {
+  from { transform: translateY(40px); }
+  to { transform: translateY(0); }
+}
+@keyframes seasonal-bob {
+  from { transform: translateY(0) rotate(-2deg); }
+  to { transform: translateY(-7px) rotate(1.5deg); }
+}
+@keyframes seasonal-gallop {
+  from { transform: rotate(-22deg); }
+  to { transform: rotate(22deg); }
+}
+@keyframes seasonal-trail {
+  0%, 100% { opacity: 0.15; }
+  50% { opacity: 1; }
+}
+.seasonal-fly {
+  animation-name: seasonal-fly;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.15));
+}
+.seasonal-arc {
+  animation: seasonal-arc 7s ease-in-out 2 alternate;
+}
+.seasonal-bob {
+  animation: seasonal-bob 0.9s ease-in-out infinite alternate;
+}
+.seasonal-leg-a,
+.seasonal-leg-b {
+  transform-box: fill-box;
+  transform-origin: top center;
+  animation: seasonal-gallop 0.35s ease-in-out infinite alternate;
+}
+.seasonal-leg-b {
+  animation-direction: alternate-reverse;
+}
+.seasonal-trail {
+  animation: seasonal-trail 0.9s ease-in-out infinite;
+}
+@keyframes seasonal-wave {
+  from { transform: rotate(-16deg); }
+  to { transform: rotate(14deg); }
+}
+@keyframes seasonal-pompom {
+  from { transform: rotate(-7deg); }
+  to { transform: rotate(6deg); }
+}
+@keyframes seasonal-nose {
+  from { opacity: 0.35; transform: scale(0.85); }
+  to { opacity: 1; transform: scale(1.15); }
+}
+@keyframes seasonal-dust {
+  to { stroke-dashoffset: -18; }
+}
+.seasonal-wave {
+  animation: seasonal-wave 0.55s ease-in-out infinite alternate;
+}
+.seasonal-pompom {
+  animation: seasonal-pompom 0.7s ease-in-out infinite alternate;
+}
+.seasonal-nose {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: seasonal-nose 0.8s ease-in-out infinite alternate;
+}
+.seasonal-dust {
+  animation: seasonal-dust 0.6s linear infinite;
+}

@@ -4,9 +4,18 @@ import { useEffect, useState } from "react";
 import {
   Save, Store, Megaphone, Truck, Share2, Check,
   Image as ImageIcon, Plus, Trash2, ChevronUp, ChevronDown, Film, Video, LayoutGrid,
-  Users, Phone, HelpCircle, ShieldCheck, List,
+  Users, Phone, HelpCircle, ShieldCheck, List, Snowflake,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import {
+  SEASONAL_PRESETS,
+  DEFAULT_SEASONAL_THEME,
+  getPreset,
+  isSeasonalThemeActive,
+  normalizeSeasonalTheme,
+  FLYOVER_INTERVALS,
+  type SeasonalThemeSettings,
+} from "@/lib/seasonalThemes";
 
 interface HomeSection {
   id: string;
@@ -152,6 +161,7 @@ interface Settings {
   faqPage: FaqPage;
   productBadges: ProductBadge[];
   productAccordions: ProductAccordion[];
+  seasonalTheme: SeasonalThemeSettings;
 }
 
 const defaultSettings: Settings = {
@@ -250,6 +260,7 @@ const defaultSettings: Settings = {
       enabled: true,
     },
   ],
+  seasonalTheme: DEFAULT_SEASONAL_THEME,
 };
 
 export default function AdminSettingsPage() {
@@ -405,6 +416,7 @@ export default function AdminSettingsPage() {
             faqPage: { ...defaultSettings.faqPage, ...(data.faqPage ?? {}), items: data.faqPage?.items ?? defaultSettings.faqPage.items },
             productBadges: data.productBadges?.length ? data.productBadges : defaultSettings.productBadges,
             productAccordions: data.productAccordions?.length ? data.productAccordions : defaultSettings.productAccordions,
+            seasonalTheme: normalizeSeasonalTheme(data.seasonalTheme),
           });
         }
       })
@@ -413,6 +425,12 @@ export default function AdminSettingsPage() {
 
   const set = (key: keyof Settings, value: unknown) =>
     setSettings((prev) => ({ ...prev, [key]: value }));
+
+  const setST = <K extends keyof SeasonalThemeSettings>(key: K, value: SeasonalThemeSettings[K]) =>
+    setSettings((prev) => ({
+      ...prev,
+      seasonalTheme: { ...prev.seasonalTheme, [key]: value },
+    }));
 
   const save = async () => {
     setSaving(true);
@@ -539,6 +557,9 @@ export default function AdminSettingsPage() {
           )}
         </button>
       </header>
+
+      {/* ── Full-width: Seasonal Theme ── */}
+      <SeasonalThemePanel theme={settings.seasonalTheme} setST={setST} />
 
       {/* ── Full-width: Homepage Sections ── */}
       <div className="mb-6 bg-white border border-ink-100 rounded-sm overflow-hidden">
@@ -1923,6 +1944,189 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
         <label className="block text-xs font-medium text-ink-700 mb-1.5">{label}</label>
       )}
       {children}
+    </div>
+  );
+}
+
+const PARTICLE_NAMES = { snow: "Snow", hearts: "Hearts", confetti: "Confetti" } as const;
+
+function SeasonalThemePanel({
+  theme,
+  setST,
+}: {
+  theme: SeasonalThemeSettings;
+  setST: <K extends keyof SeasonalThemeSettings>(key: K, value: SeasonalThemeSettings[K]) => void;
+}) {
+  const preset = getPreset(theme.preset);
+  const liveNow = isSeasonalThemeActive(theme);
+  const status = !theme.enabled
+    ? { text: "Off · everyday look", cls: "bg-ink-100 text-ink-600" }
+    : liveNow
+      ? { text: `${preset.label} theme is live`, cls: "bg-green-100 text-green-700" }
+      : { text: "Scheduled · outside its dates", cls: "bg-gold-100 text-gold-600" };
+
+  const toggle = (key: "particles" | "lights" | "announcement" | "flyover", label: string, hint: string) => (
+    <label className="flex items-start gap-2 cursor-pointer">
+      <input
+        type="checkbox"
+        checked={theme[key]}
+        onChange={(e) => setST(key, e.target.checked)}
+        className="accent-rose-600 mt-0.5"
+      />
+      <span>
+        <span className="block text-sm text-ink-700">{label}</span>
+        <span className="block text-[11px] text-ink-400">{hint}</span>
+      </span>
+    </label>
+  );
+
+  return (
+    <div className="mb-6 bg-white border border-ink-100 rounded-sm overflow-hidden">
+      <div className="border-b border-ink-100 px-5 py-3 flex items-center gap-2">
+        <Snowflake size={14} className="text-rose-600" />
+        <p className="text-xs uppercase tracking-widest text-ink-500 font-semibold">Seasonal Theme</p>
+        <span className={cn("ml-auto text-[11px] font-medium px-2 py-0.5 rounded-full", status.cls)}>
+          {status.text}
+        </span>
+      </div>
+      <div className="p-5 space-y-5">
+        <label className="flex items-center gap-2 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={theme.enabled}
+            onChange={(e) => setST("enabled", e.target.checked)}
+            className="accent-rose-600"
+          />
+          <span className="text-sm text-ink-800 font-medium">Turn on festive decorations</span>
+          <span className="text-[11px] text-ink-400">· switching off restores the normal site exactly</span>
+        </label>
+
+        <div className={cn("space-y-5", !theme.enabled && "opacity-50 pointer-events-none")}>
+          <div>
+            <p className="text-xs font-medium text-ink-700 mb-2">Theme</p>
+            <div className="grid sm:grid-cols-3 gap-2">
+              {SEASONAL_PRESETS.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => setST("preset", p.id)}
+                  className={cn(
+                    "text-left border rounded-sm p-3 transition-colors",
+                    theme.preset === p.id
+                      ? "border-rose-500 bg-rose-25 ring-1 ring-rose-500"
+                      : "border-ink-100 hover:border-rose-200"
+                  )}
+                >
+                  <span className="flex items-center gap-2 text-sm font-medium text-ink-900">
+                    <span className="text-lg">{p.emoji}</span> {p.label}
+                  </span>
+                  <span className="block text-[11px] text-ink-500 mt-1">{p.description}</span>
+                  <span className="block h-1.5 rounded-full mt-2" style={{ background: p.announcementBackground }} />
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid md:grid-cols-3 gap-4">
+            {toggle("particles", "Falling effect", `${PARTICLE_NAMES[preset.particles.kind]} drifting over the page`)}
+            {toggle("lights", "String lights", "Twinkling bulbs under the header")}
+            {toggle("announcement", "Festive announcement bar", "Recolours the top bar and adds a greeting")}
+          </div>
+
+          {preset.flyover && (
+            <div className="grid md:grid-cols-3 gap-4 items-end">
+              {toggle("flyover", preset.flyover.label, "Flies across the screen from left to right")}
+              <Field label="How often">
+                <select
+                  value={theme.flyoverInterval}
+                  onChange={(e) => setST("flyoverInterval", Number(e.target.value))}
+                  className="input-field"
+                  disabled={!theme.flyover}
+                >
+                  {FLYOVER_INTERVALS.map((o) => (
+                    <option key={o.seconds} value={o.seconds}>{o.label}</option>
+                  ))}
+                </select>
+              </Field>
+              <p className="text-[11px] text-ink-400 pb-3">
+                First pass comes a few seconds after the page opens.
+              </p>
+            </div>
+          )}
+
+          <div className="grid md:grid-cols-3 gap-4">
+            <Field label="Effect density">
+              <select
+                value={theme.density}
+                onChange={(e) => setST("density", e.target.value as SeasonalThemeSettings["density"])}
+                className="input-field"
+                disabled={!theme.particles}
+              >
+                <option value="light">Light</option>
+                <option value="medium">Medium</option>
+                <option value="heavy">Heavy</option>
+              </select>
+            </Field>
+            <Field label="Show from (optional)">
+              <input
+                type="date"
+                value={theme.startDate}
+                max={theme.endDate || undefined}
+                onChange={(e) => setST("startDate", e.target.value)}
+                className="input-field"
+              />
+            </Field>
+            <Field label="Show until (optional)">
+              <input
+                type="date"
+                value={theme.endDate}
+                min={theme.startDate || undefined}
+                onChange={(e) => setST("endDate", e.target.value)}
+                className="input-field"
+              />
+            </Field>
+          </div>
+
+          <Field label="Seasonal announcement (optional)">
+            <input
+              value={theme.message}
+              onChange={(e) => setST("message", e.target.value)}
+              placeholder={`Blank shows "${preset.greeting} · " before your usual announcement`}
+              className="input-field"
+              disabled={!theme.announcement}
+            />
+          </Field>
+
+          {theme.announcement && (
+            <div>
+              <p className="text-[10px] text-ink-400 uppercase tracking-widest mb-1.5">Bar preview</p>
+              <div
+                className="text-white text-xs py-2 px-4 text-center tracking-wider rounded-sm"
+                style={{ background: preset.announcementBackground }}
+              >
+                {preset.announcementIcon}{" "}
+                {theme.message.trim() || `${preset.greeting} · …your usual announcement`}{" "}
+                {preset.announcementIcon}
+              </div>
+            </div>
+          )}
+
+          <a
+            href={`/?seasonPreview=${preset.id}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 text-xs text-rose-600 hover:text-rose-700 border border-rose-200 px-3 py-1.5 hover:bg-rose-50 transition-colors"
+          >
+            {preset.emoji} Preview {preset.label} on the site
+          </a>
+
+          <p className="text-[11px] text-ink-400">
+            The preview uses the last saved toggles. With dates set, the theme turns itself on and off: leave it enabled and reuse it next year by moving
+            the dates. Visitors who prefer reduced motion never see the falling effect, and anyone can pause it
+            with the {preset.emoji} button. Hit <strong>Save Changes</strong> to apply.
+          </p>
+        </div>
+      </div>
     </div>
   );
 }
