@@ -4,7 +4,7 @@ import { connectDB } from "@/lib/mongodb";
 import FinanceEntry from "@/models/FinanceEntry";
 import PreOrder from "@/models/PreOrder";
 import { PRE_ORDER_SALE_STATUSES, parseLedgerDate, roundMoney, todayInput } from "@/lib/finance";
-import type { UnrecordedPreOrder } from "@/types";
+import type { PreOrderStatus, UnrecordedSale } from "@/types";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +12,7 @@ interface LeanPreOrder {
   _id: { toString(): string };
   requestNumber: string;
   customerName: string;
-  status: UnrecordedPreOrder["status"];
+  status: PreOrderStatus;
   createdAt: Date;
   items?: Array<{
     productBrand: string;
@@ -63,11 +63,12 @@ export async function GET() {
       .select("requestNumber customerName status createdAt items")
       .lean()) as unknown as LeanPreOrder[];
 
-    const preOrders: UnrecordedPreOrder[] = docs.map((p) => {
+    const preOrders: UnrecordedSale[] = docs.map((p) => {
       const { lines, unpricedCount } = saleLines(p);
       return {
         _id: p._id.toString(),
-        requestNumber: p.requestNumber,
+        source: "pre-order",
+        reference: p.requestNumber,
         customerName: p.customerName,
         status: p.status,
         createdAt: p.createdAt.toISOString(),
@@ -82,13 +83,15 @@ export async function GET() {
   }
 }
 
-/** { preOrderId, date? } → one sale line per item. Payment follows the pre-order: "done" means received. */
+/** { id (or preOrderId), date? } → one sale line per item. Payment follows the pre-order: "done" means received. */
 export async function POST(req: NextRequest) {
   const session = await requireAdmin();
   if (!session) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   try {
     await connectDB();
-    const { preOrderId, date } = await req.json();
+    const body = await req.json();
+    const preOrderId = body.id ?? body.preOrderId;
+    const date = body.date;
     const p = (await PreOrder.findById(preOrderId).lean()) as unknown as LeanPreOrder | null;
     if (!p) return NextResponse.json({ error: "Pre-order not found" }, { status: 404 });
     if (!PRE_ORDER_SALE_STATUSES.includes(p.status)) {

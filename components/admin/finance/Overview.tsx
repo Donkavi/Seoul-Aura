@@ -43,20 +43,29 @@ export default function Overview({ period, onNavigate }: Props) {
   const partners = summary.partners.filter((p) => p.known || p.total !== 0);
   const shareTotal = summary.partners.filter((p) => p.known && p.active).reduce((s, p) => s + p.sharePercent, 0);
   const unknown = summary.partners.filter((p) => !p.known);
+  const unrecordedOrders = summary.unrecordedOrders ?? 0;
+  const unrecorded = summary.unrecordedPreOrders + unrecordedOrders;
+  const unrecordedLabel = [
+    unrecordedOrders > 0 && `${unrecordedOrders} confirmed order${unrecordedOrders !== 1 ? "s" : ""}`,
+    summary.unrecordedPreOrders > 0 &&
+      `${summary.unrecordedPreOrders} confirmed pre-order${summary.unrecordedPreOrders !== 1 ? "s" : ""}`,
+  ]
+    .filter(Boolean)
+    .join(" and ");
   const col = (key: "capital" | "expenses" | "assets" | "total" | "profitShare") =>
     roundMoney(partners.reduce((s, p) => s + p[key], 0));
 
   return (
     <div className="space-y-6">
-      {summary.unrecordedPreOrders > 0 && (
+      {unrecorded > 0 && (
         <button
           onClick={() => onNavigate("sales")}
           className="w-full flex items-center gap-3 p-4 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-sm text-left transition-colors"
         >
           <AlertCircle size={16} className="text-rose-600 flex-shrink-0" />
           <span className="text-sm text-ink-900">
-            {summary.unrecordedPreOrders} confirmed pre-order{summary.unrecordedPreOrders !== 1 ? "s aren't" : " isn't"} in the sales
-            ledger yet, so the figures below leave {summary.unrecordedPreOrders !== 1 ? "them" : "it"} out.
+            {unrecordedLabel} {unrecorded !== 1 ? "aren't" : "isn't"} in the sales ledger yet, so the figures below leave{" "}
+            {unrecorded !== 1 ? "them" : "it"} out.
           </span>
           <span className="ml-auto text-xs font-medium text-rose-600 inline-flex items-center gap-1 whitespace-nowrap">
             Record now <ArrowRight size={12} />

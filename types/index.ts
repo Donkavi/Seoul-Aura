@@ -445,14 +445,18 @@ export interface FinanceSummary {
   monthly: Array<{ month: string; sales: number; netPurchases: number; expenses: number; netProfit: number }>;
   expenseCategories: Array<{ category: string; amount: number }>;
   unrecordedPreOrders: number;
+  /** Confirmed/fulfilled/done regular orders not in the sales ledger yet. */
+  unrecordedOrders: number;
 }
 
-/** A confirmed/fulfilled/done pre-order with no sales recorded for it yet. */
-export interface UnrecordedPreOrder {
+/** A confirmed/fulfilled/done order or pre-order with no sales recorded for it yet. */
+export interface UnrecordedSale {
   _id: string;
-  requestNumber: string;
+  source: "order" | "pre-order";
+  /** Order number (ORD-…) or pre-order request number (PRE-…); sale lines carry it as their reference. */
+  reference: string;
   customerName: string;
-  status: PreOrderStatus;
+  status: string;
   createdAt: string;
   lines: Array<{ brand: string; description: string; quantity: number; unitPrice: number }>;
   total: number;

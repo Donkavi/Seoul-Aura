@@ -16,7 +16,7 @@ import {
 } from "@/lib/finance";
 import type { FinanceEntry, Partner } from "@/types";
 import EntryModal from "./EntryModal";
-import PreOrderQueue from "./PreOrderQueue";
+import SalesQueue from "./SalesQueue";
 import { PaidBy, StatTile, StatusPill, TD, TH, downloadCsv } from "./ui";
 
 export type LedgerTab = "sales" | "purchases" | "expenses" | "assets" | "investments";
@@ -41,7 +41,7 @@ const ADD_ACTIONS: Record<LedgerTab, Array<{ kind: FinanceKind; label: string }>
 };
 
 const EMPTY_TEXT: Record<LedgerTab, string> = {
-  sales: "No sales in this period. Record them from the pre-orders above, or add one by hand.",
+  sales: "No sales in this period. Record them from the orders above, or add one by hand.",
   purchases: "No purchases in this period.",
   expenses: "No expenses in this period.",
   assets: "No business assets in this period.",
@@ -340,7 +340,7 @@ export default function Ledger({ tab, period, partners, brands, krwRate }: Props
 
   return (
     <div className="space-y-5">
-      {tab === "sales" && <PreOrderQueue onRecorded={load} />}
+      {tab === "sales" && <SalesQueue onRecorded={load} />}
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {tiles.map((t) => (

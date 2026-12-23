@@ -1,10 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { ChevronDown, ChevronRight, Loader2, Plane } from "lucide-react";
+import { ChevronDown, ChevronRight, Loader2, Receipt } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { formatLedgerDate, formatMoney, todayInput } from "@/lib/finance";
-import type { UnrecordedPreOrder } from "@/types";
+import type { UnrecordedSale } from "@/types";
 
 const STATUS_STYLE: Record<string, string> = {
   confirmed: "bg-green-50 text-green-700 border-green-200",
@@ -12,41 +12,51 @@ const STATUS_STYLE: Record<string, string> = {
   done: "bg-emerald-600 text-white border-emerald-600",
 };
 
+const ENDPOINT: Record<UnrecordedSale["source"], string> = {
+  order: "/api/finance/orders",
+  "pre-order": "/api/finance/pre-orders",
+};
+
 /**
- * Confirmed/fulfilled/done pre-orders that aren't in the sales ledger yet.
- * Recording one copies its quoted, available items across as sale lines —
- * exactly what used to be typed into the Sales sheet by hand.
+ * Confirmed/fulfilled/done orders and pre-orders that aren't in the sales
+ * ledger yet. Recording one copies its items across as sale lines — exactly
+ * what used to be typed into the Sales sheet by hand.
  */
-export default function PreOrderQueue({ onRecorded }: { onRecorded: () => void }) {
-  const [preOrders, setPreOrders] = useState<UnrecordedPreOrder[]>([]);
+export default function SalesQueue({ onRecorded }: { onRecorded: () => void }) {
+  const [preOrders, setPreOrders] = useState<UnrecordedSale[]>([]);
   const [date, setDate] = useState(todayInput());
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [open, setOpen] = useState(true);
 
   const load = useCallback(async () => {
-    const res = await fetch("/api/finance/pre-orders");
-    const data = await res.json().catch(() => []);
-    setPreOrders(Array.isArray(data) ? data : []);
+    const lists = await Promise.all(
+      Object.values(ENDPOINT).map(async (url) => {
+        const res = await fetch(url);
+        const data = await res.json().catch(() => []);
+        return Array.isArray(data) ? (data as UnrecordedSale[]) : [];
+      })
+    );
+    setPreOrders(lists.flat().sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
   }, []);
 
   useEffect(() => {
     load();
   }, [load]);
 
-  const recordOne = async (p: UnrecordedPreOrder) => {
-    const res = await fetch("/api/finance/pre-orders", {
+  const recordOne = async (p: UnrecordedSale) => {
+    const res = await fetch(ENDPOINT[p.source], {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ preOrderId: p._id, date }),
+      body: JSON.stringify({ id: p._id, date }),
     });
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));
-      throw new Error(data.error ?? `Could not record ${p.requestNumber}`);
+      throw new Error(data.error ?? `Could not record ${p.reference}`);
     }
   };
 
-  const record = async (list: UnrecordedPreOrder[], key: string) => {
+  const record = async (list: UnrecordedSale[], key: string) => {
     setBusy(key);
     setError("");
     try {
@@ -68,9 +78,9 @@ export default function PreOrderQueue({ onRecorded }: { onRecorded: () => void }
       <div className="p-4 flex items-center gap-3 flex-wrap">
         <button onClick={() => setOpen((o) => !o)} className="flex items-center gap-2 text-left">
           {open ? <ChevronDown size={16} className="text-rose-600" /> : <ChevronRight size={16} className="text-rose-600" />}
-          <Plane size={15} className="text-rose-600" />
+          <Receipt size={15} className="text-rose-600" />
           <span className="text-sm font-medium text-ink-900">
-            {preOrders.length} pre-order{preOrders.length !== 1 ? "s" : ""} not recorded as sales yet
+            {preOrders.length} order{preOrders.length !== 1 ? "s" : ""} not recorded as sales yet
           </span>
         </button>
         <div className="ml-auto flex items-center gap-2">
@@ -100,7 +110,12 @@ export default function PreOrderQueue({ onRecorded }: { onRecorded: () => void }
           {preOrders.map((p) => (
             <li key={p._id} className="px-4 py-3 flex items-center gap-4 flex-wrap bg-white/60">
               <div className="min-w-[170px]">
-                <p className="font-mono text-xs text-ink-700">{p.requestNumber}</p>
+                <p className="font-mono text-xs text-ink-700">
+                  {p.reference}
+                  <span className="ml-1.5 font-sans text-[10px] uppercase tracking-wider text-ink-400">
+                    {p.source === "order" ? "Order" : "Pre-order"}
+                  </span>
+                </p>
                 <p className="text-xs text-ink-400">
                   {p.customerName} · {formatLedgerDate(p.createdAt)}
                 </p>

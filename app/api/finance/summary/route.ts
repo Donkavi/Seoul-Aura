@@ -4,7 +4,8 @@ import { connectDB } from "@/lib/mongodb";
 import FinanceEntry from "@/models/FinanceEntry";
 import Partner from "@/models/Partner";
 import PreOrder from "@/models/PreOrder";
-import { PRE_ORDER_SALE_STATUSES, dateRangeFilter } from "@/lib/finance";
+import Order from "@/models/Order";
+import { ORDER_SALE_STATUSES, PRE_ORDER_SALE_STATUSES, dateRangeFilter } from "@/lib/finance";
 import { buildSummary, type SummaryBucket } from "@/lib/financeSummary";
 
 export const dynamic = "force-dynamic";
@@ -37,12 +38,12 @@ export async function GET(req: NextRequest) {
       FinanceEntry.distinct("reference", { kind: "sale", reference: { $nin: [null, ""] } }),
     ]);
 
-    const unrecordedPreOrders = await PreOrder.countDocuments({
-      status: { $in: PRE_ORDER_SALE_STATUSES },
-      requestNumber: { $nin: recordedRefs },
-    });
+    const [unrecordedPreOrders, unrecordedOrders] = await Promise.all([
+      PreOrder.countDocuments({ status: { $in: PRE_ORDER_SALE_STATUSES }, requestNumber: { $nin: recordedRefs } }),
+      Order.countDocuments({ status: { $in: ORDER_SALE_STATUSES }, orderNumber: { $nin: recordedRefs } }),
+    ]);
 
-    return NextResponse.json(buildSummary(buckets, partners, unrecordedPreOrders));
+    return NextResponse.json(buildSummary(buckets, partners, unrecordedPreOrders, unrecordedOrders));
   } catch (err) {
     return NextResponse.json({ error: String(err) }, { status: 500 });
   }

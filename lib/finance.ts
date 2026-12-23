@@ -46,6 +46,9 @@ export function isPooledPayer(name?: string | null): boolean {
 /** Pre-order statuses that mean the buyer has agreed to pay, i.e. a sale. */
 export const PRE_ORDER_SALE_STATUSES = ["confirmed", "fulfilled", "done"];
 
+/** Regular-order statuses that count as a sale — the same stages as pre-orders. */
+export const ORDER_SALE_STATUSES = ["confirmed", "fulfilled", "done"];
+
 export const KIND_LABELS: Record<FinanceKind, string> = {
   sale: "Sale",
   purchase: "Purchase",

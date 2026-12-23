@@ -27,7 +27,8 @@ export interface SummaryBucket {
 export function buildSummary(
   buckets: SummaryBucket[],
   partners: Array<{ name: string; sharePercent: number; active: boolean }>,
-  unrecordedPreOrders: number
+  unrecordedPreOrders: number,
+  unrecordedOrders = 0
 ): FinanceSummary {
   const totals = {
     sales: 0,
@@ -149,6 +150,7 @@ export function buildSummary(
       .map(([category, amount]) => ({ category, amount: roundMoney(amount) }))
       .sort((a, b) => b.amount - a.amount),
     unrecordedPreOrders,
+    unrecordedOrders,
   };
 }
 
