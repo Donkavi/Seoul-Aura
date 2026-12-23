@@ -40,6 +40,8 @@ export interface IFinanceEntry extends Document {
   /** The buyer paid a delivery fee on top — kept for reference, not added to the sale. */
   deliveryFeeCharged?: boolean;
   notes?: string;
+  /** On an investment added with "Also add to investments": the purchase it came from. */
+  purchaseId?: mongoose.Types.ObjectId;
   /** Admin email, or "import:<file>" for rows brought in from the spreadsheet. */
   createdBy?: string;
   createdAt: Date;
@@ -65,6 +67,7 @@ const FinanceEntrySchema = new Schema<IFinanceEntry>(
     source: { type: String, trim: true },
     deliveryFeeCharged: { type: Boolean },
     notes: { type: String, trim: true },
+    purchaseId: { type: Schema.Types.ObjectId, ref: "FinanceEntry" },
     createdBy: { type: String },
   },
   { timestamps: true }
@@ -73,6 +76,7 @@ const FinanceEntrySchema = new Schema<IFinanceEntry>(
 FinanceEntrySchema.index({ kind: 1, date: -1 });
 FinanceEntrySchema.index({ reference: 1 });
 FinanceEntrySchema.index({ paidBy: 1 });
+FinanceEntrySchema.index({ purchaseId: 1 }, { sparse: true });
 
 if (mongoose.models.FinanceEntry) {
   delete (mongoose.models as Record<string, Model<unknown>>)["FinanceEntry"];

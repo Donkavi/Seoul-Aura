@@ -50,6 +50,7 @@ export async function POST(req: NextRequest) {
         paidBy: e.paidBy,
         description: `Paid for purchase: ${e.description}`,
         amount: e.amount,
+        purchaseId: entry._id,
         createdBy,
       });
     }
