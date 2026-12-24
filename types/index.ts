@@ -99,6 +99,8 @@ export interface Order {
   orderNumber: string;
   customerName: string;
   customerEmail: string;
+  /** Extra addresses copied on every email to the buyer */
+  extraEmails?: string[];
   phoneNumber?: string;
   items: Array<{
     productId: string;
@@ -274,6 +276,8 @@ export interface PreOrder {
   requestNumber: string;
   customerName: string;
   customerEmail: string;
+  /** Extra addresses copied on every email to the buyer */
+  extraEmails?: string[];
   phoneNumber: string;
   items: PreOrderItem[];
   // Legacy single-product fields (mirror the first item, kept for older records)

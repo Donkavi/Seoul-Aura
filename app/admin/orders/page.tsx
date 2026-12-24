@@ -25,6 +25,7 @@ import {
 import { cn, formatPrice } from "@/lib/utils";
 import CountUp from "@/components/admin/CountUp";
 import BillTotalEditor from "@/components/admin/BillTotalEditor";
+import BuyerEmails from "@/components/admin/BuyerEmails";
 import { DELIVERY_PHASES, type DeliveryStatus } from "@/lib/deliveryStatus";
 import { ORDER_STATUSES, paymentMethodLabel, orderPayment, type OrderStatus } from "@/lib/orderStatus";
 import type { Order } from "@/types";
@@ -243,6 +244,7 @@ export default function AdminOrdersPage() {
         <OrderDrawer
           order={selected}
           onClose={() => setSelected(null)}
+          onRefresh={load}
           onUpdate={async () => {
             await Promise.all([load(), loadCounts()]);
             setSelected(null);
@@ -267,10 +269,12 @@ function OrderDrawer({
   order,
   onClose,
   onUpdate,
+  onRefresh,
 }: {
   order: Order;
   onClose: () => void;
   onUpdate: () => void;
+  onRefresh?: () => void;
 }) {
   const [status, setStatus] = useState<OrderStatus>((STATUS_META[order.status] ? order.status : "pending") as OrderStatus);
   const [adminNotes, setAdminNotes] = useState(order.adminNotes ?? "");
@@ -409,6 +413,15 @@ function OrderDrawer({
               )}
             </div>
           </section>
+
+          <BuyerEmails
+            endpoint={`/api/orders/${order._id}`}
+            customerEmail={order.customerEmail}
+            initialExtraEmails={order.extraEmails}
+            savedStatusLabel={metaFor(order.status).label}
+            statusUnsaved={status !== (STATUS_META[order.status as OrderStatus] ? order.status : "pending")}
+            onSaved={onRefresh}
+          />
 
           <section>
             <h3 className="text-xs font-semibold uppercase tracking-widest text-rose-600 mb-3">Delivery Location</h3>

@@ -16,6 +16,11 @@ const FROM = process.env.RESEND_FROM ?? "Seoul Aura <noreply@seoulaura.lk>";
 const ADMIN_TO = process.env.ADMIN_EMAIL ?? "kavinduchamith01@gmail.com";
 const SITE = "https://seoulaura.lk";
 
+/** `cc` for the extra addresses an admin added to the order, if any. */
+function copiesTo(extraEmails?: string[]) {
+  return extraEmails?.length ? { cc: extraEmails } : {};
+}
+
 function rupees(amount: number) {
   return `Rs. ${amount.toLocaleString("en-LK")}`;
 }
@@ -219,6 +224,8 @@ interface OrderEmailData {
   orderNumber: string;
   customerName: string;
   customerEmail: string;
+  /** Extra addresses the admin added; copied on this email. */
+  extraEmails?: string[];
   phoneNumber?: string;
   items: { name: string; quantity: number; price: number; image?: string }[];
   subtotal: number;
@@ -323,6 +330,7 @@ export async function sendOrderConfirmationToBuyer(data: OrderEmailData) {
   return resend.emails.send({
     from: FROM,
     to: data.customerEmail,
+    ...copiesTo(data.extraEmails),
     subject: `Order Placed · ${data.orderNumber} — Seoul Aura`,
     html,
   });
@@ -438,6 +446,8 @@ interface OrderStatusEmailData {
   orderNumber: string;
   customerName: string;
   customerEmail: string;
+  /** Extra addresses the admin added; copied on this email. */
+  extraEmails?: string[];
   phoneNumber?: string;
   status: string;
   items: { name: string; quantity: number; price: number; image?: string }[];
@@ -628,6 +638,7 @@ export async function sendOrderStatusUpdateToBuyer(data: OrderStatusEmailData) {
   return resend.emails.send({
     from: FROM,
     to: data.customerEmail,
+    ...copiesTo(data.extraEmails),
     subject: `${msg.emoji} Order ${data.orderNumber} — ${msg.headline}`,
     html,
   });
@@ -655,6 +666,7 @@ export async function sendOrderBillUpdatedToBuyer(
   return resend.emails.send({
     from: FROM,
     to: data.customerEmail,
+    ...copiesTo(data.extraEmails),
     subject: `🧾 Bill updated · ${data.orderNumber} — new total ${rupees(data.total)}`,
     html,
   });
@@ -665,6 +677,8 @@ interface OrderReceiptEmailData {
   orderNumber: string;
   customerName: string;
   customerEmail: string;
+  /** Extra addresses the admin added; copied on this email. */
+  extraEmails?: string[];
   shippingFee: number;
   receiptUrl: string;
 }
@@ -702,6 +716,8 @@ interface OrderDeliveryFeePaidEmailData {
   orderNumber: string;
   customerName: string;
   customerEmail: string;
+  /** Extra addresses the admin added; copied on this email. */
+  extraEmails?: string[];
   shippingFee: number;
   total: number;
   paymentMethod: string;
@@ -746,6 +762,7 @@ export async function sendOrderDeliveryFeePaidToBuyer(data: OrderDeliveryFeePaid
   return resend.emails.send({
     from: FROM,
     to: data.customerEmail,
+    ...copiesTo(data.extraEmails),
     subject: `💳 Delivery charge received · ${data.orderNumber} — Seoul Aura`,
     html,
   });
@@ -780,6 +797,8 @@ interface PreOrderEmailData {
   requestNumber: string;
   customerName: string;
   customerEmail: string;
+  /** Extra addresses the admin added; copied on this email. */
+  extraEmails?: string[];
   phoneNumber?: string;
   items: PreOrderItemData[];
   origin: string;
@@ -1013,6 +1032,7 @@ export async function sendPreOrderConfirmationToBuyer(data: PreOrderEmailData) {
   return resend.emails.send({
     from: FROM,
     to: data.customerEmail,
+    ...copiesTo(data.extraEmails),
     subject: `Pre-order Request Received · ${data.requestNumber} — Seoul Aura`,
     html,
   });
@@ -1151,6 +1171,8 @@ interface PreOrderStatusEmailData {
   requestNumber: string;
   customerName: string;
   customerEmail: string;
+  /** Extra addresses the admin added; copied on this email. */
+  extraEmails?: string[];
   productName: string;
   status: string;
   estimatedPrice?: number;
@@ -1245,6 +1267,7 @@ export async function sendPreOrderStatusUpdateToBuyer(data: PreOrderStatusEmailD
   return resend.emails.send({
     from: FROM,
     to: data.customerEmail,
+    ...copiesTo(data.extraEmails),
     subject: `${msg.emoji} Pre-order Update · ${data.requestNumber} — Seoul Aura`,
     html,
   });
@@ -1255,6 +1278,8 @@ interface PreOrderBillEmailData {
   requestNumber: string;
   customerName: string;
   customerEmail: string;
+  /** Extra addresses the admin added; copied on this email. */
+  extraEmails?: string[];
   status: string;
   items: PreOrderItemData[];
   deliveryCharge: number;
@@ -1316,6 +1341,7 @@ export async function sendPreOrderBillUpdatedToBuyer(data: PreOrderBillEmailData
   return resend.emails.send({
     from: FROM,
     to: data.customerEmail,
+    ...copiesTo(data.extraEmails),
     subject: `🧾 Bill updated · ${data.requestNumber} — new total ${money(data.newTotal)}`,
     html,
   });
@@ -1507,6 +1533,8 @@ interface PreOrderRevisionEmailData {
   requestNumber: string;
   customerName: string;
   customerEmail: string;
+  /** Extra addresses the admin added; copied on this email. */
+  extraEmails?: string[];
   phoneNumber?: string;
   items: PreOrderItemData[];
   priceChanges?: PreOrderPriceChangeData[];
@@ -1591,6 +1619,7 @@ export async function sendPreOrderRevisionToBuyer(data: PreOrderRevisionEmailDat
   return resend.emails.send({
     from: FROM,
     to: data.customerEmail,
+    ...copiesTo(data.extraEmails),
     subject: only("price")
       ? `💷 Price Updated · Pre-order ${data.requestNumber} — Seoul Aura`
       : `📋 Pre-order Updated · ${data.requestNumber} — Seoul Aura`,
@@ -1604,6 +1633,8 @@ interface PreOrderItemsAddedEmailData {
   requestNumber: string;
   customerName: string;
   customerEmail: string;
+  /** Extra addresses the admin added; copied on this email. */
+  extraEmails?: string[];
   phoneNumber?: string;
   addedItems: PreOrderItemData[];
   message: string;
@@ -1676,6 +1707,7 @@ export async function sendPreOrderItemsAddedToBuyer(data: PreOrderItemsAddedEmai
   return resend.emails.send({
     from: FROM,
     to: data.customerEmail,
+    ...copiesTo(data.extraEmails),
     subject: `🛍️ New product added · Pre-order ${data.requestNumber} — Seoul Aura`,
     html,
   });
@@ -1774,6 +1806,8 @@ interface PreOrderDeliveryEmailData {
   requestNumber: string;
   customerName: string;
   customerEmail: string;
+  /** Extra addresses the admin added; copied on this email. */
+  extraEmails?: string[];
   deliveryStatus: DeliveryStatus;
   /** The admin's optional line about this specific leg. */
   note?: string;
@@ -1847,6 +1881,7 @@ export async function sendPreOrderDeliveryUpdateToBuyer(data: PreOrderDeliveryEm
   return resend.emails.send({
     from: FROM,
     to: data.customerEmail,
+    ...copiesTo(data.extraEmails),
     subject: `${meta.emoji} ${DELIVERY_HEADLINES[data.deliveryStatus]} · ${data.requestNumber} — Seoul Aura`,
     html,
   });
@@ -1860,6 +1895,8 @@ interface PreOrderDeliveryEstimateEmailData {
   kind?: "order" | "preOrder";
   customerName: string;
   customerEmail: string;
+  /** Extra addresses the admin added; copied on this email. */
+  extraEmails?: string[];
   estimatedDeliveryDate: Date | string;
   message?: string;
   trackingToken?: string;
@@ -1917,6 +1954,7 @@ export async function sendPreOrderDeliveryEstimateToBuyer(data: PreOrderDelivery
   return resend.emails.send({
     from: FROM,
     to: data.customerEmail,
+    ...copiesTo(data.extraEmails),
     subject: `📅 Expected by ${dateLabel} · ${data.requestNumber} — Seoul Aura`,
     html,
   });

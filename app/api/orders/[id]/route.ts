@@ -15,7 +15,9 @@ import {
   type BillAdjustment,
   type BillAdjustmentChange,
 } from "@/lib/billAdjustment";
+import { normalizeExtraEmails } from "@/lib/extraEmails";
 import {
+  sendOrderConfirmationToBuyer,
   sendOrderStatusUpdateToBuyer,
   sendOrderBillUpdatedToBuyer,
   sendOrderDeliveryFeePaidToBuyer,
@@ -90,6 +92,11 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
       if (body[f] !== undefined) allowed[f] = body[f];
     }
     if (body.deliveryFeePaid !== undefined) allowed.deliveryFeePaid = !!body.deliveryFeePaid;
+    if (body.extraEmails !== undefined) {
+      const extra = normalizeExtraEmails(body.extraEmails, previous.customerEmail);
+      if ("error" in extra) return NextResponse.json({ error: extra.error }, { status: 400 });
+      allowed.extraEmails = extra.emails;
+    }
 
     // ── Delivery leg ────────────────────────────────────────────────────────
     // Recorded on the journey (and the public /track page) straight away.
@@ -184,6 +191,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
       orderNumber: updated.orderNumber,
       customerName: updated.customerName,
       customerEmail: updated.customerEmail,
+        extraEmails: updated.extraEmails ?? [],
       phoneNumber: updated.phoneNumber,
       status: updated.status,
       items: updated.items.map((i) => ({ name: i.name, quantity: i.quantity, price: i.price, image: i.image })),
@@ -213,12 +221,33 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
       sendOrderStatusUpdateToBuyer(orderEmail).catch(console.error);
     }
 
+    // "Resend" from the admin: the email for the stage the order is at now —
+    // the order confirmation while it's still pending.
+    if (body.resendStatusEmail === true && !statusChanged) {
+      const sent =
+        updated.status === "pending"
+          ? await sendOrderConfirmationToBuyer({
+              ...orderEmail,
+              discount: updated.discount,
+              orderType: updated.orderType,
+              notes: updated.notes,
+            })
+          : await sendOrderStatusUpdateToBuyer(orderEmail);
+      if (!sent) {
+        return NextResponse.json({ error: `There's no buyer email for the "${updated.status}" status` }, { status: 400 });
+      }
+      if (sent.error) {
+        return NextResponse.json({ error: sent.error.message || "Could not send the email" }, { status: 502 });
+      }
+    }
+
     // A status email in the same save already shows the charge as paid
     if (feeJustPaid && !statusChanged) {
       sendOrderDeliveryFeePaidToBuyer({
         orderNumber: updated.orderNumber,
         customerName: updated.customerName,
         customerEmail: updated.customerEmail,
+        extraEmails: updated.extraEmails ?? [],
         shippingFee: updated.shippingFee,
         total: updated.total,
         paymentMethod: updated.paymentMethod,
@@ -232,6 +261,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
         requestNumber: updated.orderNumber,
         customerName: updated.customerName,
         customerEmail: updated.customerEmail,
+        extraEmails: updated.extraEmails ?? [],
         estimatedDeliveryDate: updated.estimatedDeliveryDate,
         message: updated.estimatedDeliveryMessage,
         trackingToken: updated.trackingToken,

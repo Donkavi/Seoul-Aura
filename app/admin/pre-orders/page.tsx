@@ -27,6 +27,7 @@ import {
 import { cn, relativeDate, formatPrice, lineSavings } from "@/lib/utils";
 import CountUp from "@/components/admin/CountUp";
 import BillTotalEditor from "@/components/admin/BillTotalEditor";
+import BuyerEmails from "@/components/admin/BuyerEmails";
 import { DELIVERY_PHASES, type DeliveryStatus } from "@/lib/deliveryStatus";
 import type { PreOrder, PreOrderItem, PreOrderPriceChange, PreOrderStatus } from "@/types";
 
@@ -337,6 +338,7 @@ export default function AdminPreOrdersPage() {
         <PreOrderDrawer
           preOrder={selected}
           onClose={() => setSelected(null)}
+          onRefresh={load}
           onUpdate={async () => {
             await Promise.all([load(), loadCounts()]);
             setSelected(null);
@@ -379,10 +381,12 @@ function PreOrderDrawer({
   preOrder,
   onClose,
   onUpdate,
+  onRefresh,
 }: {
   preOrder: PreOrder;
   onClose: () => void;
   onUpdate: () => void;
+  onRefresh?: () => void;
 }) {
   const [status, setStatus] = useState<PreOrderStatus>(preOrder.status);
   const [adminNotes, setAdminNotes] = useState(preOrder.adminNotes ?? "");
@@ -695,6 +699,15 @@ function PreOrderDrawer({
               </a>
             </div>
           </section>
+
+          <BuyerEmails
+            endpoint={`/api/pre-orders/${preOrder._id}`}
+            customerEmail={preOrder.customerEmail}
+            initialExtraEmails={preOrder.extraEmails}
+            savedStatusLabel={STATUS_META[preOrder.status]?.label ?? preOrder.status}
+            statusUnsaved={status !== preOrder.status}
+            onSaved={onRefresh}
+          />
 
           {preOrder.shippingAddress?.district && (
             <section>

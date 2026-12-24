@@ -23,6 +23,8 @@ export interface IOrder extends Document {
   userId?: mongoose.Types.ObjectId;
   customerName: string;
   customerEmail: string;
+  /** Extra addresses that get a copy of every email to the buyer. */
+  extraEmails: string[];
   /** Courier calls this on delivery. Older orders were placed without one. */
   phoneNumber?: string;
   items: IOrderItem[];
@@ -102,6 +104,7 @@ const OrderSchema = new Schema<IOrder>(
     userId: { type: Schema.Types.ObjectId, ref: "User" },
     customerName: { type: String, required: true },
     customerEmail: { type: String, required: true },
+    extraEmails: { type: [String], default: [] },
     phoneNumber: { type: String, trim: true },
     items: [
       {

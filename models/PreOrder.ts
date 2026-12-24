@@ -45,6 +45,8 @@ export interface IPreOrder extends Document {
   requestNumber: string;
   customerName: string;
   customerEmail: string;
+  /** Extra addresses that get a copy of every email to the buyer. */
+  extraEmails: string[];
   phoneNumber: string;
   items: IPreOrderItem[];
   // Legacy single-product fields (mirror the first item)
@@ -142,6 +144,7 @@ const PreOrderSchema = new Schema<IPreOrder>(
     requestNumber: { type: String, required: true, unique: true },
     customerName: { type: String, required: true, trim: true },
     customerEmail: { type: String, required: true, lowercase: true, trim: true },
+    extraEmails: { type: [String], default: [] },
     phoneNumber: { type: String, required: true, trim: true },
     items: { type: [PreOrderItemSchema], default: [] },
     // Legacy single-product fields — mirror items[0] for list views & old records

@@ -4,7 +4,9 @@ import { requireAdmin } from "@/lib/auth";
 import PreOrder from "@/models/PreOrder";
 import Settings from "@/models/Settings";
 import FinanceEntry from "@/models/FinanceEntry";
+import { normalizeExtraEmails } from "@/lib/extraEmails";
 import {
+  sendPreOrderConfirmationToBuyer,
   sendPreOrderStatusUpdateToBuyer,
   sendPreOrderRevisionToBuyer,
   sendPreOrderItemsAddedToBuyer,
@@ -104,10 +106,12 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     for (const f of fields) {
       if (body[f] !== undefined) allowed[f] = body[f];
     }
+    const resend = body.resendStatusEmail === true;
 
     const previous = await PreOrder.findById(params.id).lean() as
       | {
           status: string;
+          customerEmail: string;
           depositPaid?: boolean;
           items?: StoredItem[];
           deliveryStatus?: DeliveryStatus;
@@ -121,6 +125,11 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
         }
       | null;
     if (!previous) return NextResponse.json({ error: "Not found" }, { status: 404 });
+    if (body.extraEmails !== undefined) {
+      const extra = normalizeExtraEmails(body.extraEmails, previous.customerEmail);
+      if ("error" in extra) return NextResponse.json({ error: extra.error }, { status: 400 });
+      allowed.extraEmails = extra.emails;
+    }
 
     // ── Delivery leg ────────────────────────────────────────────────────────
     // Recorded on the journey (and visible on the public /track page)
@@ -359,7 +368,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
       ).catch(console.error);
     }
 
-    if (statusChanged || availabilityChanged || depositChanged || priceChanged || itemsAdded || billChange) {
+    if (statusChanged || resend || availabilityChanged || depositChanged || priceChanged || itemsAdded || billChange) {
       const settingsDoc = await Settings.findOne().lean().catch(() => null);
       deliveryCharge = updated.shippingFee ?? (settingsDoc as { shippingFee?: number } | null)?.shippingFee ?? 350;
       currencySymbol = (settingsDoc as { currencySymbol?: string } | null)?.currencySymbol ?? "Rs.";
@@ -393,6 +402,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
         requestNumber: updated.requestNumber,
         customerName: updated.customerName,
         customerEmail: updated.customerEmail,
+        extraEmails: updated.extraEmails ?? [],
         status: updated.status,
         items: mappedItems,
         deliveryCharge,
@@ -408,11 +418,11 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     }
 
     // Email buyer when status changes — now with full items + totals
-    if (statusChanged) {
-      sendPreOrderStatusUpdateToBuyer({
+    const statusEmail = {
         requestNumber: updated.requestNumber,
         customerName: updated.customerName,
         customerEmail: updated.customerEmail,
+        extraEmails: updated.extraEmails ?? [],
         productName: updated.productName,
         status: updated.status,
         estimatedPrice: updated.estimatedPrice,
@@ -425,7 +435,37 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
         depositPaid: updated.depositPaid,
         trackingToken: updated.trackingToken,
         billAdjustment,
-      }).catch(console.error);
+      };
+    if (statusChanged) {
+      sendPreOrderStatusUpdateToBuyer(statusEmail).catch(console.error);
+    }
+
+    // "Resend" from the admin: the email for the stage the request is at
+    // now — the request confirmation while it's still pending.
+    if (resend && !statusChanged) {
+      const sent =
+        updated.status === "pending"
+          ? await sendPreOrderConfirmationToBuyer({
+              requestNumber: updated.requestNumber,
+              customerName: updated.customerName,
+              customerEmail: updated.customerEmail,
+              extraEmails: updated.extraEmails ?? [],
+              phoneNumber: updated.phoneNumber,
+              items: mappedItems,
+              origin: updated.origin ?? "Other",
+              notes: updated.notes,
+              deliveryCharge,
+              currencySymbol,
+              balancePaymentMethod: updated.balancePaymentMethod,
+              trackingToken: updated.trackingToken,
+            })
+          : await sendPreOrderStatusUpdateToBuyer(statusEmail);
+      if (!sent) {
+        return NextResponse.json({ error: `There's no buyer email for the "${updated.status}" status` }, { status: 400 });
+      }
+      if (sent.error) {
+        return NextResponse.json({ error: sent.error.message || "Could not send the email" }, { status: 502 });
+      }
     }
 
     // Email buyer a revised invoice when availability, pricing or deposit changes
@@ -439,6 +479,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
         requestNumber: updated.requestNumber,
         customerName: updated.customerName,
         customerEmail: updated.customerEmail,
+        extraEmails: updated.extraEmails ?? [],
         phoneNumber: updated.phoneNumber,
         items: mappedItems,
         priceChanges,
@@ -459,6 +500,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
         requestNumber: updated.requestNumber,
         customerName: updated.customerName,
         customerEmail: updated.customerEmail,
+        extraEmails: updated.extraEmails ?? [],
         phoneNumber: updated.phoneNumber,
         addedItems: mappedItems.slice(mappedItems.length - newlyAdded.length),
         message: newItemsMessage,
@@ -483,6 +525,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
         requestNumber: updated.requestNumber,
         customerName: updated.customerName,
         customerEmail: updated.customerEmail,
+        extraEmails: updated.extraEmails ?? [],
         estimatedDeliveryDate: updated.estimatedDeliveryDate,
         message: updated.estimatedDeliveryMessage,
         trackingToken: updated.trackingToken,
