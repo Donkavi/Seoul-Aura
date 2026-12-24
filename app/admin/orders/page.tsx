@@ -20,6 +20,7 @@ import {
   RotateCcw,
   Copy,
   Receipt,
+  FileDown,
   type LucideIcon,
 } from "lucide-react";
 import { cn, formatPrice } from "@/lib/utils";
@@ -797,6 +798,14 @@ function OrderDrawer({
               className="btn-outline inline-flex items-center gap-2"
             >
               <Send size={14} /> Email Customer
+            </a>
+            <a
+              href={`/api/orders/${order._id}/invoice`}
+              download
+              title="Invoice as saved. Save any changes first."
+              className="btn-outline inline-flex items-center gap-2"
+            >
+              <FileDown size={14} /> Download Invoice
             </a>
             <button
               onClick={remove}
