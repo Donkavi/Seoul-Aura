@@ -378,3 +378,32 @@ h1, h2, h3, h4, h5, h6 {
 .seasonal-dust {
   animation: seasonal-dust 0.6s linear infinite;
 }
+
+/* Gift on the product page offer note: a wiggle with a soft ring rippling
+   out behind it, then a rest, on repeat. Still for reduced-motion users. */
+@keyframes giftWiggle {
+  0%, 62%, 100% { transform: rotate(0) scale(1); }
+  66% { transform: rotate(-14deg) scale(1.15); }
+  72% { transform: rotate(12deg) scale(1.15); }
+  78% { transform: rotate(-8deg) scale(1.1); }
+  84% { transform: rotate(5deg) scale(1.05); }
+  90% { transform: rotate(0) scale(1); }
+}
+@keyframes giftRing {
+  0%, 60% { transform: scale(1); opacity: 0; }
+  64% { transform: scale(1); opacity: 0.55; }
+  100% { transform: scale(1.9); opacity: 0; }
+}
+.gift-wiggle {
+  transform-origin: 50% 85%;
+  animation: giftWiggle 3.2s ease-in-out infinite;
+}
+.gift-ring {
+  animation: giftRing 3.2s ease-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .gift-wiggle,
+  .gift-ring {
+    animation: none;
+  }
+}

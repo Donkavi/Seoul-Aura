@@ -16,8 +16,12 @@ export default function PriceOfferNote({ productName }: { productName: string })
   return (
     <div className="mt-4 rounded-sm border border-rose-100 bg-gradient-to-br from-rose-50 to-white px-4 py-3.5">
       <div className="flex gap-3">
-        <span className="w-8 h-8 rounded-full bg-white border border-rose-100 flex items-center justify-center flex-shrink-0">
-          <Gift size={15} className="text-rose-600" strokeWidth={1.7} />
+        <span className="relative w-9 h-9 flex-shrink-0" aria-hidden>
+          {/* Soft ring that ripples out as the gift wiggles; both rest most of the time */}
+          <span className="absolute inset-0 rounded-full bg-rose-300 opacity-0 gift-ring" />
+          <span className="relative w-9 h-9 rounded-full bg-white border border-rose-200 shadow-sm flex items-center justify-center">
+            <Gift size={17} className="text-rose-600 gift-wiggle" strokeWidth={1.8} />
+          </span>
         </span>
         <div className="min-w-0">
           <p className="text-sm font-medium text-ink-900">Ask us for today&apos;s best price</p>
