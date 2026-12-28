@@ -5,6 +5,9 @@
  * - Cloudinary: Cloudinary resizes and picks the format itself (free tier).
  * - Unsplash: resized through its own URL parameters.
  * - Anything else (Imgur, /public files): the original file, unchanged.
+ *
+ * Links saved as http:// are asked for over https://, because browsers block
+ * insecure images on our https pages (mixed content).
  */
 type LoaderArgs = { src: string; width: number; quality?: number };
 
@@ -12,8 +15,9 @@ type LoaderArgs = { src: string; width: number; quality?: number };
 // or "f_auto,q_auto,w_1600/". Version ("v123/") and folders aren't matched.
 const CLOUDINARY_TRANSFORMS = /^(?:(?:[a-z]{1,3}_[^/]+)(?:,[a-z]{1,3}_[^/]+)*\/)+/;
 
-export default function imageLoader({ src, width, quality }: LoaderArgs): string {
+export default function imageLoader({ src: original, width, quality }: LoaderArgs): string {
   const q = quality ?? 75;
+  const src = original.startsWith("http://") ? `https://${original.slice(7)}` : original;
 
   const marker = "/image/upload/";
   if (src.startsWith("https://res.cloudinary.com/") && src.includes(marker)) {
