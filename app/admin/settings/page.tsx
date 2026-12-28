@@ -27,6 +27,7 @@ interface HomeSection {
 const DEFAULT_HOME_SECTIONS: HomeSection[] = [
   { id: "hero", label: "Hero Slider", enabled: true, order: 0 },
   { id: "new-arrivals", label: "New Arrivals", enabled: true, order: 1 },
+  { id: "price-promise", label: "Price Promise (chat for offers)", enabled: true, order: 1.5 },
   { id: "community-stats", label: "Community Stats", enabled: true, order: 2 },
   { id: "skin-concerns", label: "Skin Concerns", enabled: true, order: 3 },
   { id: "k-beauty", label: "Best of K-Beauty", enabled: true, order: 4 },

@@ -27,6 +27,7 @@ import {
   Check,
 } from "lucide-react";
 import { useCart } from "@/context/CartContext";
+import PriceOfferNote from "@/components/product/PriceOfferNote";
 import { useWishlist } from "@/context/WishlistContext";
 import { formatPrice, cn, slugify } from "@/lib/utils";
 import StarRating from "@/components/product/StarRating";
@@ -426,6 +427,9 @@ export default function ProductView({
             <p className="text-xs text-ink-500 mt-2">
               Shipping calculated at checkout.
             </p>
+            <PriceOfferNote
+              productName={activeVariant ? `${product.name} (${activeVariant.name})` : product.name}
+            />
           </div>
 
           {product.isPreOrder ? (

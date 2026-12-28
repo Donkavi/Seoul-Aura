@@ -9,13 +9,14 @@ import VideoShowcase from "@/components/home/VideoShowcase";
 import TrendingSection from "@/components/home/TrendingSection";
 import PreOrderCTA from "@/components/home/PreOrderCTA";
 import CommunityStats from "@/components/home/CommunityStats";
+import PricePromise from "@/components/home/PricePromise";
 import { connectDB } from "@/lib/mongodb";
 import Product from "@/models/Product";
 import Settings from "@/models/Settings";
 import type { Product as ProductType } from "@/types";
 
 const DEFAULT_SECTION_ORDER = [
-  "hero", "new-arrivals", "community-stats", "skin-concerns", "k-beauty",
+  "hero", "new-arrivals", "price-promise", "community-stats", "skin-concerns", "k-beauty",
   "video-showcase", "best-sellers", "hair-care", "trending", "pre-order",
   "brands", "trust-badges", "reviews", "newsletter",
 ];
@@ -36,6 +37,21 @@ interface SiteSettings {
   sliderShowDots: boolean;
 }
 
+/**
+ * Sections added after the admin last saved the layout aren't in the stored
+ * list yet. Show them anyway, just after the section that precedes them by
+ * default, until the admin reorders or hides them.
+ */
+function withNewSections(saved: SiteSettings["homeSections"]): SiteSettings["homeSections"] {
+  const merged = [...saved];
+  DEFAULT_SECTION_ORDER.forEach((id, i) => {
+    if (merged.some((s) => s.id === id)) return;
+    const before = merged.find((s) => s.id === DEFAULT_SECTION_ORDER[i - 1]);
+    merged.push({ id, enabled: true, order: (before?.order ?? -1) + 0.5 });
+  });
+  return merged;
+}
+
 async function getSettings(): Promise<SiteSettings> {
   const defaults: SiteSettings = {
     homeSections: DEFAULT_SECTION_ORDER.map((id, order) => ({ id, enabled: true, order })),
@@ -49,7 +65,7 @@ async function getSettings(): Promise<SiteSettings> {
     const s = await Settings.findOne().lean() as Partial<SiteSettings> | null;
     if (!s) return defaults;
     return {
-      homeSections: s.homeSections?.length ? s.homeSections : defaults.homeSections,
+      homeSections: s.homeSections?.length ? withNewSections(s.homeSections) : defaults.homeSections,
       heroSlides: (s.heroSlides ?? []).map((sl) => ({
         ...sl,
         type: (sl.type === "video" ? "video" : "image") as "image" | "video",
@@ -287,6 +303,7 @@ export default async function HomePage() {
     switch (id) {
       case "hero":           return <HeroBanner key={id} heroSlides={heroSlides} marqueeItems={marqueeItems} showArrows={sliderShowArrows} showDots={sliderShowDots} />;
       case "new-arrivals":   return <ProductSection key={id} title="New Arrivals" subtitle="Freshly Imported" viewAllHref="/shop?filter=new" products={arrivals} />;
+      case "price-promise":  return <PricePromise key={id} />;
       case "community-stats": return <CommunityStats key={id} />;
       case "skin-concerns":  return <SkinConcerns key={id} />;
       case "k-beauty":       return <ProductSection key={id} title="Best of K-Beauty" subtitle="Top Picks from Seoul" viewAllHref="/shop?origin=Korea" products={beauty} />;
